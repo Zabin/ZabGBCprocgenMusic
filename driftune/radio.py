@@ -15,8 +15,8 @@ MAX_TILES = 96
 WALL, WOOD, BRIGHT, AMBER, CLOTH, BRASS, EYE, TABLE = range(8)
 PALETTES = [                                            # numbers 1-7; WALL is the style's own
     ('000000', '381408', '8c4418', 'd88c40'),           # WOOD: wall, dark, middle, light
-    ('301404', '784010', 'c88028', 'f8f0c0'),           # BRIGHT: the lit glass, main text
-    ('301404', '784010', 'c88028', 'f0a838'),           # AMBER: the lit glass, the rest
+    ('381408', '784010', 'c88028', 'f8f0c0'),           # BRIGHT: the lit glass, main text
+    ('381408', '784010', 'c88028', 'f0a838'),           # AMBER: the lit glass, the rest
     ('200c08', '604020', '907040', 'e0b860'),           # CLOTH: gaps, weave, weave lit, brass trim
     ('8c4418', '281008', 'c89038', 'f8e8a0'),           # BRASS: wood behind, dark, brass, shine
     ('8c4418', '080c08', '188838', '80f878'),           # EYE: wood behind, black, glow, bright

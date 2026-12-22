@@ -8,7 +8,7 @@ description: Build, run, listen to, screenshot or test the Driftune Game Boy Col
 ```sh
 pip install -r requirements.txt
 python3 build_rom.py                    # writes Driftune.gbc
-python3 -m pytest -n auto tests         # about 30 seconds
+python3 -m pytest -n auto tests         # about 40 seconds
 python3 tools/record.py score --style BOSSA --seed 7 --bars 8     # notes as text
 python3 tools/record.py /tmp/out.wav --style TECHNO --seconds 30
 python3 tools/record.py /tmp/out.png --style TECHNO --press up,b --seconds 8
@@ -22,6 +22,8 @@ from driftune.emulator import Driftune
 d = Driftune()                  # booted and playing; sound=True also records audio
 d.set_style('LOFI TAPE')
 d.press('up', 'select+down')    # tempo up, then mute the bass
+d.set_beat('FUNK')              # borrow a beat; d.set_drums('LIVE') for the drummers
+# d.press('start+up', 'start+up') turns the radio on
 d.new_song(seed=7)              # reroll, repeatably
 for bar in d.bars(4):           # 16 Step tuples each: notes, onsets, drum, section
     print([s.lead for s in bar])

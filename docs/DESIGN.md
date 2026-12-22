@@ -33,6 +33,15 @@ four-bar chord loop, two rhythms, two contours, a phrase plan, an arc, an arpegg
 pattern and a drum pattern. A later verse redraws the answering motif, so it develops instead of
 repeating.
 
+**Drums.** Each style has four live performances beside its eight patterns: four bars in a row by a
+real drummer, chosen from the Groove MIDI Dataset for being typical of that kind of playing. Soft
+strokes play at half volume. The theme draws from both unless the listener's Drums setting says
+otherwise. Ambient and Celtic have no performances, because nobody in the dataset plays that way; Live
+uses their patterns.
+
+**Beat.** Drums, bass pattern, bass sound and swing belong to the *beat*, which is normally the
+style's own but can be any other's. Melody, chords, harmony, tempo and scale stay with the style.
+
 **Chords.** While a style's own scale is on, its own chord loops play: ii-V-I in Bossa, one-chord
 vamps in Funk. On any other scale the loops written for that scale take over, because a loop that
 works in one mode can land on another's weak chord.
@@ -45,7 +54,7 @@ tone, and the rest pass between them by step.
 **Accompaniment.** The harmony voice takes one of five roles: pad, arpeggio, off-beat chord stabs,
 an echo of the lead, or a line in thirds beneath it. The bass plays a pattern of roots, fifths and
 octaves and walks towards the next chord. Sections end on a turnaround and a drum fill,
-half-way points get a shorter one, and choruses open with a crash.
+half-way points get a shorter one (unless a live drummer is playing), and choruses open with a crash.
 
 A bar depends only on theme, position, style and scale, never on fresh random numbers. That is
 what lets a scale change recompose the current bar in place: same tune, new colour.
@@ -67,7 +76,8 @@ VBlank           once per frame: video memory, then vibrato, duty, decay, drum s
   rate or on how busy the CPU is. Swing moves the off-beat by a few ticks. Tempo changes glide.
 - **Patterns hold scale degrees, not pitches.** They become frequencies when a note starts, so most
   settings are heard on the next sixteenth note.
-- **The song never writes the listener's settings.** What the panel shows is what was chosen.
+- **The song never writes the listener's settings.** What the panel shows is what was chosen. The
+  radio does write them: it is a stand-in for the listener, and only runs when switched on.
 - **VBlank may interrupt the timer's work but not the reverse**, because video memory has a deadline.
   If VBlank catches the player half way through a step it leaves its sound work for the player to
   finish (`audio_busy`, `mod_pending`).
@@ -84,6 +94,24 @@ background breathes on the beat. Every style has its own colour theme.
 
 The panel is the hardware window layer, copied from RAM two rows per frame.
 
+The radio is a still picture in video memory the roll does not use, so changing views only means
+looking elsewhere; the roll carries on unseen. `driftune/radio.py` draws the picture and cuts it into
+tiles. Sprites make the needle and the rising notes, tile swaps the magic eye and the tuning knob.
+
+## The radio
+
+`src/radio.asm` counts down 90 to 206 seconds, then goes off the air: the player stays silent while
+the noise channel crackles, the settings change, the needle moves, and about a second later a new song
+starts. From a plain style it borrows another's beat half the time, and otherwise changes scale or
+jumps to another style. From a blend it moves on to the beat's style three times in four. Tempo and
+density drift by a step at most.
+
+## Kept tunes
+
+Everything in a song follows from the random seed at its start, so ten bytes bring it back: seven
+settings, the key and the seed (`tune` in `src/ram.asm`). `src/keep.asm` stores them with a mark and
+a checksum, and checks every value on the way back in.
+
 ## Tests
 
 The tests run the real ROM in PyBoy. They check what a player would notice: that a button moves
@@ -96,7 +124,5 @@ They cannot tell whether it sounds good. That takes a person; `tools/record.py` 
 ## Not done
 
 - It has never run on a real Game Boy Color.
-- Nothing is saved. A battery-backed cart could keep favourite tunes: a seed and the settings are
-  enough to recreate one.
 - Tunes in three, such as jigs and waltzes, would need bars shorter than 16 steps.
-- Just under half the ROM is still free.
+- About a quarter of the ROM is still free.

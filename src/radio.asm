@@ -387,6 +387,9 @@ draw_radio_sprites:
         add a, b
         ld b, a
         ld a, [v4_level]
+        add a, b                ; 0-60, usually 8-30
+        ld b, a
+        srl a
         add a, b
         srl a
         srl a

@@ -235,13 +235,14 @@ SOFT = 8                    # bit 3 of a drum byte: play it at half volume
 
 
 def pack_performance(bars, shift=0):
-    """Four bars from drummers.py. Lower case is a softer stroke, and the first thing to be thinned."""
+    """Four bars from drummers.py. Lower case is a softer stroke. Most of it sounds from density 3 up,
+    because the ghost notes are what make it a performance."""
     out = []
     for bar in bars:
         assert len(bar) == STEPS, bar
         for i, c in enumerate(bar):
-            threshold = 0 if c == '.' else drum_threshold(c.upper(), i) if c.isupper() else \
-                5 if c == 'h' else 4
+            place = 0 if i % 4 == 0 else 1 if i % 2 == 0 else 2
+            threshold = place + 2 * (c in 'HO') if c.isupper() else 4 if c in 'ho' else 3
             out.append(0 if c == '.' else min(7, threshold + shift) << 4 | SOFT * c.islower()
                        | DRUM_ORDER.index(c.upper()) + 1)
     return out

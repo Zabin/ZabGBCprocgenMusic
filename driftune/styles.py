@@ -15,7 +15,8 @@ Every style has four verse and four chorus patterns for both bass and drums, and
 rhythms, contours and chord loops. A song draws from them; Select draws again.
 
 Drum patterns marked with a file name are transcribed from the Groove MIDI Dataset (Google LLC,
-CC BY 4.0), reduced to one voice; tools/groove_grid.py finds them. See docs/CREDITS.md.
+CC BY 4.0), reduced to one voice. Whole performances by the same drummers are in
+drummers.py. See docs/CREDITS.md.
 """
 
 PAD, ARP, STAB, ECHO, COUNTER = range(5)

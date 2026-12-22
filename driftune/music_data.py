@@ -1,14 +1,17 @@
-"""The musical vocabulary: everything the composer draws from, in human-readable form.
+"""The musical vocabulary shared by every style, and the packing of all music into ROM tables.
 
-This is the file to edit to change how Driftune sounds. Tables are written the way a musician
-would jot them down (strings of 16 sixteenth-notes, chord degrees, scale spellings); the
-functions at the bottom pack them into the bytes that src/*.asm reads.
+What makes one style different from another is in styles.py; scales, cadences, phrase plans, song
+structures and sounds are here. Tables are written the way a musician would jot them down (strings
+of 16 sixteenth-notes, chord degrees, scale spellings); the functions at the bottom pack them into
+the bytes that src/*.asm reads.
 
 Pitches are *scale degrees*, never semitones: 0 is the tonic of the lowest octave, 7 the tonic an
 octave up. The player turns degrees into frequencies as each note sounds, which is why scale and
 octave changes are heard immediately.
 """
 import math
+
+from .styles import (ARP, COUNTER, DRUM_ORDER, ECHO, KITS, PAD, STAB, STYLES)
 
 # ── Grid strings ──────────────────────────────────────────────────────────────
 # One character per sixteenth. Every note carries a density level: a level-N note is played only
@@ -65,35 +68,11 @@ SCALES = [
 ]
 
 # ── Melody ────────────────────────────────────────────────────────────────────
-# Four banks of eight one-bar rhythms. Digits are density levels, '-' ends the note (a rest).
-RHYTHMS = [
-    # 0: driving
-    '0.1.0.1.0.1.0...', '0..1..0.1...0.1.', '0.2.1.0.0...1.-.', '0..20.1.0..20.1.',
-    '0...0.1.0.1.1.2.', '0.1.1...0.1.1...', '0.220.1.0.220.1.', '0..1..1.0..1..-.',
-    # 1: lyrical
-    '0.......1.......', '0.....1.0...-...', '0...1...0.....-.', '0.......0...1.2.',
-    '0..1....0.......', '0.....1.2.1.....', '0...-...0...1...', '0.1.0.......-...',
-    # 2: syncopated
-    '0..1..1...0..1..', '0.1..0..1.0...-.', '-...0..1..0..1..', '0..1.0....1.0...',
-    '0...2.0..1..0...', '0.-.0..1.-1.0...', '0..0..1.0..0..-.', '0.2.0.-...1.0...',
-    # 3: riffs
-    '0.1.2.0.1.2.0.1.', '0..1..0..1..0.1.', '0.0.-.0.0.-.1.2.', '0.....0.1.....2.',
-    '0.1.3.1.0.1.3.1.', '0..2..1..2..0...', '0...-...1.1.0...', '0.-.0.-.0.-.1.1.',
-]
 # Phrase endings: four half cadences (bar 4), then four full ones that follow the turnaround's
 # mid-bar chord change (bar 8). All of them breathe before the next phrase.
 CADENCES = [
     '0.1.0.......-...', '0...0.....-.....', '0..1..0.....-...', '0.......-.......',
     '0...1...0.....-.', '0.1.0.1.0.....-.', '0.......0...-...', '0..1..1.0....-..',
-]
-# Melodic shapes: degree offsets from the phrase's anchor, one per eighth note.
-CONTOURS = [
-    [0, 1, 2, 1, 2, 3, 2, 1], [0, 2, 4, 2, 3, 1, 2, 0], [0, 0, 1, 2, 4, 3, 2, 1],
-    [4, 3, 2, 1, 2, 1, 0, -1], [0, -1, 0, 2, 1, 0, -1, -3], [2, 1, 0, 1, 2, 4, 3, 2],
-    [0, 4, 3, 2, 1, 2, 1, 0], [0, 2, 1, 3, 2, 4, 3, 2], [0, 0, 0, 1, 0, -1, 0, 2],
-    [3, 2, 3, 4, 2, 1, 0, 1], [0, 1, 0, -2, -1, 0, 1, 2], [0, 3, 2, 3, 1, 2, 0, -1],
-    [4, 4, 3, 2, 0, 1, 2, 2], [0, -3, -1, 0, 2, 1, 0, 0], [2, 4, 3, 1, 0, 2, 1, -1],
-    [0, 1, 3, 4, 5, 4, 2, 1],
 ]
 # Eight-bar phrase plans. a/b are the theme's two motifs, A/B their varied restatements (second
 # half borrows the other motif's contour), h/f the half and full cadences.
@@ -105,7 +84,6 @@ ARCS = [
 ]
 
 # ── Accompaniment ─────────────────────────────────────────────────────────────
-PAD, ARP, STAB, ECHO, COUNTER = range(5)
 # (envelope, attack duty, sustain duty, vibrato depth) of pulse B in each role
 HARMONY_VOICES = [
     (0x50, 1, 2, 1),    # PAD      soft, sustained
@@ -118,6 +96,8 @@ HARMONY_VOICES = [
 HARMONY_RHYTHMS = [
     '0.1.0.1.0.1.0.1.', '0213021302130213', '0.11.0.10.11.0.1', '..0...0...0...0.',
     '..0..1....0..1..', '...0..1....0..1.', '....0.......0.2.', '0..0..0...0..0..',
+    '0..0..0...0.0...', '....0.......0...', '..0-..0-1-..0-1-', '0-...0-...0-..1.',
+    '0...0.1.0...0.1.', '0..0..0..0..0...', '0.....0.....0...', '..0...01..0...01',
 ]
 # Arpeggio figures over chord tones: 0 1 2 = root third fifth, 3 4 5 the same an octave up.
 ARP_FIGURES = [
@@ -129,89 +109,56 @@ CHORD_TONE_DEGREES = [0, 2, 4, 7, 9, 11]
 
 # ── Song form ─────────────────────────────────────────────────────────────────
 LEAD, HARM, BASS, DRUMS = 1, 2, 4, 8
-# theme 0/1; density is added to the listener's own setting while the section plays (their
-# setting is never overwritten); chorus selects the second bass/drum/harmony pattern.
-SECTIONS = [
-    dict(name='INTRO', bars=4, theme=0, density=-1, voices=HARM | BASS | DRUMS, chorus=0, lift=0),
-    dict(name='VERSE', bars=8, theme=0, density=0, voices=15, chorus=0, lift=0),
-    dict(name='CHORUS', bars=8, theme=1, density=1, voices=15, chorus=1, lift=2),
-    dict(name='VERSE', bars=8, theme=0, density=0, voices=15, chorus=0, lift=0),
-    dict(name='BREAK', bars=4, theme=0, density=-2, voices=LEAD | HARM | BASS, chorus=0, lift=0),
-    dict(name='CHORUS', bars=8, theme=1, density=2, voices=15, chorus=1, lift=2),
-    dict(name='OUTRO', bars=4, theme=0, density=-2, voices=LEAD | HARM | BASS, chorus=0, lift=0),
-]
-FIRST_REROLL_SECTION = 1    # Select skips the intro: new melody straight away
-MUTATE_SECTION = 3          # the second verse varies the first
-
-# ── Styles ────────────────────────────────────────────────────────────────────
-# bass: R F T O = root, fifth, third, octave, A = step towards the next chord's root; lower case
-#   is density level 1; 1 5 8 = root, fifth, octave at level 2; '-' ends the note.
-# drums: K kick, S snare, H closed hat, O open hat; the row beneath gives the lowest effective
-#   density (0-7) at which each hit plays.
-# harmony: pulse B's role in (verse, chorus).  swing: timer ticks (of 12) the off-beat arrives late.
-# lead: (envelope, attack duty, sustain duty, vibrato depth).  decay: frames per bass volume step.
-STYLES = [
-    dict(name='SYNTHWAVE', tempo=3, scale='MINOR', density=4, harmony=(ARP, STAB),
-         harmony_rhythm=(1, 3), rhythm=0, wave=1, swing=0, decay=9, pan=0xFF,
-         lead=(0xB6, 1, 2, 2),
-         bass=['R.r1R.r1R.r1R.o.', 'R.o1r.o1R.o1r.o1'],
-         drums=[('KHHHSHHHKHHHSHHO', '0636163606361635'),
-                ('KHHHSHHKKHKHSHHO', '0536153405361534')]),
-    dict(name='CHIP HERO', tempo=5, scale='MAJOR', density=4, harmony=(ECHO, COUNTER),
-         harmony_rhythm=(0, 0), rhythm=0, wave=0, swing=0, decay=7, pan=0xDF,
-         lead=(0xB5, 0, 2, 2),
-         bass=['R...f...R...f.a.', 'R.r.o.r.R.r.F.a.'],
-         drums=[('K.H.S.H.K.K.S.H.', '0.2.1.2.0.3.1.2.'),
-                ('KHHHS.H.K.KHS.HH', '05251.2.0.251.26')]),
-    dict(name='LOFI TAPE', tempo=1, scale='DORIAN', density=3, harmony=(PAD, STAB),
-         harmony_rhythm=(0, 5), rhythm=1, wave=2, swing=3, decay=16, pan=0xFF,
-         lead=(0xA7, 2, 2, 1),
-         bass=['R.....r.F...-.a.', 'R..r..F...R.-.a.'],
-         drums=[('K.H.S.HK..K.S.H.', '0.3.1.35..2.1.3.'),
-                ('K.HHS.HK.HK.S.HO', '0.361.34.62.1.35')]),
-    dict(name='TECHNO', tempo=5, scale='PHRYGIAN', density=5, harmony=(STAB, ARP),
-         harmony_rhythm=(4, 2), rhythm=3, wave=3, swing=0, decay=5, pan=0xFF,
-         lead=(0xA3, 0, 1, 0),
-         bass=['-.R1-.R1-.R1-.O1', 'R.1r-.R1R.1r-.O1'],
-         drums=[('K.OHK.OHK.OHK.OH', '0.260.260.260.26'),
-                ('KHOHSHOHKHOHSHOS', '0524151605241515')]),
-    dict(name='AMBIENT', tempo=0, scale='LYDIAN', density=1, harmony=(PAD, ARP),
-         harmony_rhythm=(0, 0), rhythm=1, wave=2, swing=0, decay=40, pan=0xFF,
-         lead=(0xA7, 2, 2, 2),
-         bass=['R...............', 'R.......f.......'],
-         drums=[('K...H...H...H.H.', '4...3...5...3.6.'),
-                ('K...H...S...H.H.', '3...3...4...3.5.')]),
-    dict(name='BREAKBEAT', tempo=6, scale='DORIAN', density=5, harmony=(PAD, ECHO),
-         harmony_rhythm=(0, 0), rhythm=2, wave=1, swing=0, decay=12, pan=0xDF,
-         lead=(0xA5, 1, 2, 2),
-         bass=['R.....R...F.....', 'R..r..O...F..r.a'],
-         drums=[('K.K.S..SHSKKS..S', '0.1.0..434351..6'),
-                ('KHKHSHHSHSKKSHOS', '0605053433512536')]),
-    dict(name='HOLIDAY', tempo=4, scale='PENTATONIC', density=3, harmony=(COUNTER, ARP),
-         harmony_rhythm=(0, 0), rhythm=0, wave=0, swing=2, decay=8, pan=0xFF,
-         lead=(0xA3, 2, 1, 0),
-         bass=['R...F...R...F...', 'R...f...O...f.a.'],
-         drums=[('K.H.S.H.K.H.S.H.', '0.1.1.1.0.1.1.1.'),
-                ('KHH.S.H.K.HHS.H.', '051.1.1.0.151.1.')]),
-    dict(name='BOSSA', tempo=4, scale='MIXOLYDIAN', density=4, harmony=(STAB, COUNTER),
-         harmony_rhythm=(7, 0), rhythm=2, wave=2, swing=0, decay=14, pan=0xFF,
-         lead=(0x95, 2, 2, 2),
-         bass=['R.....f.F.....r.', 'R..-..f.F..-..a.'],
-         drums=[('KHHSHHKHKHSHHSKH', '0641461516146316'),
-                ('KHHSHHKHKHSHHSKO', '0531351405135315')]),
-]
-# Drum fills replace the second half of a section's last bar.
-FILLS = ['S.S.SSSS', 'K.S.K.SS', 'S..S..S.', 'HHSSKSSO']
-FILL_DENSITY = 2
-
-# (envelope, then one noise-frequency byte per frame for the first four frames)
-DRUM_SOUNDS = {
-    'K': (0xC1, [0x33, 0x55, 0x65, 0x74]),
-    'S': (0x92, [0x24, 0x42, 0x41, 0x41]),
-    'H': (0x41, [0x10, 0x10, 0x10, 0x10]),
-    'O': (0x53, [0x11, 0x10, 0x10, 0x10]),
+BAND, NO_LEAD, NO_DRUMS = 15, HARM | BASS | DRUMS, LEAD | HARM | BASS
+# What a section does by default. theme 0/1; density is added to the listener's own setting while
+# the section plays (their setting is never overwritten); chorus selects the chorus bank of bass,
+# drums and harmony; lift raises the melody by scale steps.
+SECTION_TYPES = {
+    'INTRO': dict(theme=0, density=-1, voices=NO_LEAD, chorus=0, lift=0),
+    'VERSE': dict(theme=0, density=0, voices=BAND, chorus=0, lift=0),
+    'CHORUS': dict(theme=1, density=1, voices=BAND, chorus=1, lift=2),
+    'BREAK': dict(theme=0, density=-2, voices=NO_DRUMS, chorus=0, lift=0),
+    'BRIDGE': dict(theme=1, density=-1, voices=BAND, chorus=0, lift=1),
+    'BUILD': dict(theme=1, density=1, voices=NO_LEAD, chorus=0, lift=0),    # drums from BUILD_UP
+    'DROP': dict(theme=1, density=2, voices=BAND, chorus=1, lift=2),
+    'SPACE': dict(theme=0, density=-1, voices=BASS | DRUMS | HARM, chorus=0, lift=0),
+    'OUTRO': dict(theme=0, density=-2, voices=NO_DRUMS, chorus=0, lift=0),
 }
-DRUM_ORDER = 'KSHO'
+# The four structures, in the order styles.SONG, CLUB, TUNE, DRIFT. A '*' marks a later verse that
+# answers its opening differently from the first (the theme's second motif is redrawn).
+FORMS_OF_SONG = [
+    [('INTRO', 4), ('VERSE', 8), ('CHORUS', 8), ('VERSE*', 8), ('BREAK', 4), ('CHORUS', 8),
+     ('OUTRO', 4)],
+    [('INTRO', 4), ('VERSE', 8), ('BUILD', 4), ('DROP', 8), ('BREAK', 4), ('VERSE*', 8),
+     ('BUILD', 4), ('DROP', 8), ('OUTRO', 4)],
+    [('INTRO', 4), ('VERSE', 8), ('VERSE*', 8), ('BRIDGE', 8), ('CHORUS', 8), ('VERSE', 8)],
+    [('INTRO', 4), ('VERSE', 8), ('SPACE', 4), ('CHORUS', 8), ('BREAK', 4), ('VERSE*', 8),
+     ('OUTRO', 4)],
+]
+F_MUTATE, F_BUILD, F_LAST = 1, 2, 4
+
+
+def _sections():
+    """All structures laid end to end, each section knowing which one follows it."""
+    out = []
+    for form in FORMS_OF_SONG:
+        first = len(out)
+        for i, (name, bars) in enumerate(form):
+            kind = name.rstrip('*')
+            last = i == len(form) - 1
+            flags = F_MUTATE * name.endswith('*') | F_BUILD * (kind == 'BUILD') | F_LAST * last
+            out.append(dict(SECTION_TYPES[kind], name=kind, bars=bars, flags=flags,
+                            next=None if last else first + i + 1))
+    return out
+
+
+SECTIONS = _sections()
+FORM_STARTS = [sum(map(len, FORMS_OF_SONG[:i])) for i in range(len(FORMS_OF_SONG))]
+assert len(SECTIONS) <= 32, 'the ROM indexes section records with one byte'
+assert all(form[1][0] == 'VERSE' for form in FORMS_OF_SONG), 'Select starts at the second section'
+
+# Drums for the four bars of a BUILD: a roll that keeps doubling.
+BUILD_UP = ['K...S...K...S...', 'K.S.S.S.K.S.S.S.', 'S.S.S.S.S.S.S.S.', 'SSSSSSSSSSSSSSSS']
 
 # ── Tuning ────────────────────────────────────────────────────────────────────
 LOWEST_MIDI = 31            # note index 0 is G1; the song's key (0-11) is added on top
@@ -230,6 +177,17 @@ def pulse_period(index):
     """11-bit period of a pulse channel; the wave channel sounds an octave lower for the same one."""
     return max(0, round(2048 - 131072 / note_hz(index)))
 
+
+# Bass timbres: strength of each harmonic.
+WAVES = {
+    'TRIANGLE': {1: 1, 3: -1 / 9, 5: 1 / 25, 2: .25},
+    'SAW': {n: 1 / n for n in range(1, 7)},
+    'ORGAN': {1: 1, 2: .45, 3: .12},
+    'SQUARE': {1: 1, 2: .3, 3: 1 / 3, 5: 1 / 5, 7: 1 / 7},
+    'SUB': {1: 1, 2: .2},
+    'PLUCK': {1: 1, 2: .7, 3: .5, 4: .45, 6: .3, 8: .2},
+    'REED': {1: .8, 2: .6, 3: .7, 4: .3, 5: .4, 6: .2},
+}
 
 # ── Packing ───────────────────────────────────────────────────────────────────
 def pack_rhythm(text):
@@ -255,13 +213,20 @@ def pack_bass(text):
     return out
 
 
-def pack_drums(hits, thresholds):
-    assert len(hits) == len(thresholds), (hits, thresholds)
-    out = []
-    for hit, threshold in zip(hits, thresholds):
-        assert (hit == '.') == (threshold == '.'), (hits, thresholds)
-        out.append(0 if hit == '.' else int(threshold) << 4 | DRUM_ORDER.index(hit) + 1)
-    return out
+def drum_threshold(hit, step):
+    """The lowest effective density at which a hit plays. The groove comes first, then hats from the
+    back-beat outwards, then ghost notes."""
+    if hit == 'H':
+        return 5 if step % 2 else 2 if step % 4 else 3
+    return {'O': 3, 'h': 6, 'o': 5}.get(hit, 0 if hit.isupper() else 4)
+
+
+def pack_drums(hits, shift=0, threshold=None):
+    """'.' -> 0, otherwise threshold in bits 6-4 and the sound, 1-7, in bits 2-0."""
+    assert len(hits) in (STEPS, STEPS // 2), hits
+    return [0 if c == '.' else
+            min(7, (drum_threshold(c, i) if threshold is None else threshold) + shift) << 4
+            | DRUM_ORDER.index(c.upper()) + 1 for i, c in enumerate(hits)]
 
 
 def pack_form(text):
@@ -276,15 +241,9 @@ def degree_semitones(scale):
 
 
 def waveforms():
-    """Four 32-sample bass timbres, built from harmonics so they survive a tiny speaker."""
-    recipes = [
-        {1: 1, 3: -1 / 9, 5: 1 / 25, 2: .25},             # rounded triangle
-        {n: 1 / n for n in range(1, 7)},                  # mellow saw
-        {1: 1, 2: .45, 3: .12},                           # soft organ
-        {1: 1, 2: .3, 3: 1 / 3, 5: 1 / 5, 7: 1 / 7},      # hollow square
-    ]
+    """32-sample bass timbres, built from harmonics so they survive a tiny speaker."""
     out = []
-    for recipe in recipes:
+    for recipe in WAVES.values():
         wave = [sum(a * math.sin(2 * math.pi * n * (i + .5) / 32) for n, a in recipe.items())
                 for i in range(32)]
         lo, hi = min(wave), max(wave)
@@ -297,13 +256,23 @@ def flat(rows):
     return [v for row in rows for v in row]
 
 
+def pack_kit(kit):
+    """Eight bytes per drum: envelope, four frames of noise frequency, colour, two spare."""
+    return flat((*kit[d], 0, 0) for d in DRUM_ORDER)
+
+
+STYLE_STRIDE = 32
+
+
 def pack_style(s):
-    """The 16-byte style record; the field order is mirrored by st_* in src/ram.asm."""
+    """The style record; the field order is mirrored by st_* in src/ram.asm."""
     env, attack, sustain, vibrato = s['lead']
     scale = [sc['name'] for sc in SCALES].index(s['scale'])
-    return [s['tempo'], scale, s['density'], *s['harmony'], *s['harmony_rhythm'],
-            s['rhythm'], s['wave'], s['swing'], s['decay'], s['pan'],
-            env, attack << 6, sustain << 6, vibrato]
+    record = [s['tempo'], scale, s['density'], *s['harmony'], *flat(s['harmony_rhythm']),
+              list(WAVES).index(s['wave']), list(KITS).index(s['kit']), s['swing'], s['decay'],
+              s['pan'], env, attack << 6, sustain << 6, vibrato,
+              *(FORM_STARTS[f] for f in s['forms'])]
+    return record + [0] * (STYLE_STRIDE - len(record))
 
 
 def tables():
@@ -317,23 +286,25 @@ def tables():
         'tbl_scale_snap': flat(s.get('snap', [0] * 7) + [0] for s in SCALES),
         'tbl_progressions': flat(flat(s['progressions']) for s in SCALES),
         'tbl_turnaround': flat(s['turnaround'] for s in SCALES),
-        'tbl_rhythms': flat(map(pack_rhythm, RHYTHMS)),
+        'tbl_style_chords': flat(flat(s['chords']) for s in STYLES),
+        'tbl_rhythms': flat(pack_rhythm(r) for s in STYLES for r in s['rhythms']),
         'tbl_cadences': flat(map(pack_rhythm, CADENCES)),
-        'tbl_contours': flat(CONTOURS),
+        'tbl_contours': flat(flat(s['contours']) for s in STYLES),
         'tbl_forms': flat(map(pack_form, FORMS)),
         'tbl_arcs': flat(ARCS),
         'tbl_harmony_voices': flat((e, a << 6, s << 6, v) for e, a, s, v in HARMONY_VOICES),
         'tbl_harmony_rhythms': flat(map(pack_rhythm, HARMONY_RHYTHMS)),
         'tbl_arp_figures': flat([CHORD_TONE_DEGREES[t] for t in f] for f in ARP_FIGURES),
         'tbl_sections': flat((s['bars'], s['theme'], s['density'], s['voices'], s['chorus'],
-                              s['lift'], 0, 0) for s in SECTIONS),
+                              s['lift'], s['flags'], s['next'] or 0) for s in SECTIONS),
         'tbl_styles': flat(map(pack_style, STYLES)),
-        'tbl_bass': flat(pack_bass(b) for s in STYLES for b in s['bass']),
-        'tbl_drums': flat(pack_drums(*d) for s in STYLES for d in s['drums']),
-        'tbl_fills': flat(pack_drums(f, ''.join('.' if c == '.' else str(FILL_DENSITY)
-                                                for c in f)) for f in FILLS),
-        'tbl_drum_sounds': flat((DRUM_SOUNDS[d][0], *DRUM_SOUNDS[d][1], 0, 0, 0)
-                                for d in DRUM_ORDER),
+        'tbl_bass': flat(pack_bass(b) for s in STYLES for part in s['bass'] for b in part),
+        'tbl_drums': flat(pack_drums(d, s.get('drum_shift', 0))
+                          for s in STYLES for part in s['drums'] for d in part),
+        'tbl_fills': flat(pack_drums(f, s.get('drum_shift', 0), threshold=2)
+                          for s in STYLES for f in s['fills']),
+        'tbl_build_up': flat(pack_drums(b, threshold=1) for b in BUILD_UP),
+        'tbl_kits': flat(map(pack_kit, KITS.values())),
         'tbl_waves': waveforms(),
         'tbl_octave_lead': LEAD_OCTAVE_SHIFT,
         'tbl_octave_harm': HARMONY_OCTAVE_SHIFT,

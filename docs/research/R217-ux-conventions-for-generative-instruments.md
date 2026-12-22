@@ -43,7 +43,7 @@ unaddressed future scope.
 
 ### 3a. Addendum 2026-08-21 — "song regeneration" closes, and the grouping that hid it for thirteen months
 
-**Status: closed.** Delivered by [`ADR-0006`](../archive/architecture/adr/ADR-0006-select-becomes-reroll-not-reset.md):
+**Status: closed.** Delivered by `ADR-0006`:
 Select becomes a **reroll** — it reseeds each pitched channel's LFSR (genuinely new melodic
 material), clears the bad-zone fields, and **leaves the listener's five steering indices
 untouched**. `GDS-01`'s flat single-running-state model is unchanged and **no `01-vision` change

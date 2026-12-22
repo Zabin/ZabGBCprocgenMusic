@@ -129,8 +129,8 @@ standing rule for anyone writing tests or drawing conclusions from this harness.
 - [`R101` §8.5](R101-sm83-instruction-set-and-cycle-costs.md) — the live-`LY` measurement table.
 - [`R301` §3](R301-pyboy-headless-api.md), [`R305` §3/§5](R305-emulator-test-design.md) — the
   harness limitation and the standing rules derived from it.
-- [`GDS-06` §2.1/§2.3](../archive/architecture/06-non-functional-requirements.md),
-  [`GDS-02` §7](../archive/architecture/02-system-context.md) — the architecture-level record.
+- `GDS-06` §2.1/§2.3,
+  `GDS-02` §7 — the architecture-level record.
 
 ## 4. Operational Context
 `build_rom.py`'s `main_loop` (`build_rom.py:75-85`) `HALT`s the CPU until the VBlank interrupt

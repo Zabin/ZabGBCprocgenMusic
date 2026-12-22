@@ -48,9 +48,12 @@ ADD_HL_A equ $08        ; rst: hl += a (clobbers a)
 LOOKUP   equ $10        ; rst: hl += a, then a = [hl]
 
 ; Pattern bytes. Lead and harmony: bits 7-6 density level, bit 5 accent, bits 4-0 degree + 1.
-; Bass: the same without the accent. Drums: bits 6-4 lowest density, bits 2-0 sound (1-4).
+; Bass: the same without the accent. Drums: bits 6-4 lowest density, bits 2-0 sound (1-7).
 ; 0 is "nothing happens here", so the previous note rings on.
 NOTE_OFF equ $3F
+
+THEME_SIZE  equ 10
+STYLE_BYTES equ 20              ; st_tempo to st_forms
 
 ; Voice bits, used by the mute mask and by each section's voice mask.
 V_LEAD  equ 0
@@ -76,7 +79,7 @@ set_tempo:      ds 1            ; 0-7
 set_octave:     ds 1            ; 0-3
 set_scale:      ds 1            ; 0-7
 set_density:    ds 1            ; 0-7
-set_style:      ds 1            ; 0-7
+set_style:      ds 1            ; 0 to STYLE_COUNT - 1
 set_mutes:      ds 1            ; bit set = voice muted
 
 ; Current style, unpacked from tbl_styles (same field order as music_data.pack_style).
@@ -84,9 +87,9 @@ st_tempo:       ds 1
 st_scale:       ds 1
 st_density:     ds 1
 st_harm_role:   ds 2            ; verse, chorus
-st_harm_rhythm: ds 2            ; verse, chorus
-st_rhythm:      ds 1
+st_harm_rhythm: ds 4            ; two for the verse, two for the chorus
 st_wave:        ds 1
+st_kit:         ds 1
 st_swing:       ds 1
 st_decay:       ds 1
 st_pan:         ds 1
@@ -94,13 +97,16 @@ st_lead_env:    ds 1
 st_lead_duty0:  ds 1
 st_lead_duty1:  ds 1
 st_lead_vib:    ds 1
+st_forms:       ds 2            ; first sections of the song structures it chooses between
+kit:            ds 56           ; the style's drum sounds, 7 x 8 bytes: see music_data.pack_kit
 
 ; Song position and material
 rng:            ds 2
 song_key:       ds 1            ; 0-11, takes effect when the new song's first bar starts
 themes:
-theme_a:        ds 8            ; progression, rhythm a, rhythm b, contour a, contour b, form,
-theme_b:        ds 8            ;   arc, arpeggio figure
+theme_a:        ds THEME_SIZE   ; progression, rhythm a, rhythm b, contour a, contour b, form,
+theme_b:        ds THEME_SIZE   ;   arc, arpeggio figure, bass pattern, drum pattern
+song_start:     ds 1            ; first section of this song's structure
 cur_section:    ds 1
 cur_bar:        ds 1
 next_section:   ds 1
@@ -151,7 +157,8 @@ v4_level:       ds 1
 v4_pace:        ds 1
 v4_pace_ctr:    ds 1
 v4_age:         ds 1
-v4_sound:       ds 1            ; 1-4
+v4_sound:       ds 1            ; 1-7
+v4_colour:      ds 1            ; 1-3, in the drum lane
 
 ; Composer scratch
 c_section:      ds 1
@@ -164,7 +171,8 @@ c_density:      ds 1
 c_voices:       ds 1
 c_chorus:       ds 1
 c_lift:         ds 1
-c_pad:          ds 2
+c_flags:        ds 1            ; F_* below
+c_next:         ds 1
 c_prog:         ds 1            ; theme record
 c_rhythm_a:     ds 1
 c_rhythm_b:     ds 1
@@ -173,6 +181,8 @@ c_contour_b:    ds 1
 c_form:         ds 1
 c_arc:          ds 1
 c_figure:       ds 1
+c_bass:         ds 1
+c_groove:       ds 1
 c_chord0:       ds 1            ; root of the first and second half of the bar, and of the next bar
 c_chord1:       ds 1
 c_chord_next:   ds 1

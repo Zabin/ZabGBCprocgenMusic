@@ -214,11 +214,12 @@ def pack_bass(text):
 
 
 def drum_threshold(hit, step):
-    """The lowest effective density at which a hit plays. The groove comes first, then hats from the
-    back-beat outwards, then ghost notes."""
+    """The lowest effective density at which a hit plays. Hits on the beat come first, then the
+    eighths between, then the sixteenths, then ghost notes."""
+    place = 0 if step % 4 == 0 else 1 if step % 2 == 0 else 2
     if hit == 'H':
-        return 5 if step % 2 else 2 if step % 4 else 3
-    return {'O': 3, 'h': 6, 'o': 5}.get(hit, 0 if hit.isupper() else 4)
+        return (3, 2, 5)[place]
+    return {'O': 3, 'h': 6, 'o': 5}.get(hit, (0, 1, 3)[place] if hit.isupper() else 4)
 
 
 def pack_drums(hits, shift=0, threshold=None):

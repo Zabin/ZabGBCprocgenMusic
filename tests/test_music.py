@@ -8,7 +8,7 @@ from driftune.emulator import Driftune
 
 STYLES = [s['name'] for s in music_data.STYLES]
 SECTION = {i: s['name'] for i, s in enumerate(music_data.SECTIONS)}
-VERSE_AND_CHORUS = 16
+VERSE_AND_CHORUS = 20       # bars from the first verse to the end of the first chorus or drop
 
 
 @pytest.fixture(scope='module', params=STYLES)
@@ -25,7 +25,7 @@ def performance(request, rom_path):
     key, scale = game['key'], music_data.SCALES[game['set_scale']]
     while len(game.steps) < first + 16 * VERSE_AND_CHORUS:
         game.run(1)
-    steps = [s for s in game.steps if SECTION[s.section] in ('VERSE', 'CHORUS')]
+    steps = [s for s in game.steps if SECTION[s.section] in ('VERSE', 'CHORUS', 'DROP')]
     game.stop()
     bars = {}
     for s in steps:
@@ -102,7 +102,7 @@ def play(rom_path, style, density=None, seed=42, bars=8, presses=()):
     return result
 
 
-@pytest.mark.parametrize('style', ['SYNTHWAVE', 'BREAKBEAT'])
+@pytest.mark.parametrize('style', STYLES)
 def test_density_fills_in_without_becoming_noise(rom_path, style):
     counts = []
     for density in (0, 2, 4, 7):
@@ -114,7 +114,8 @@ def test_density_fills_in_without_becoming_noise(rom_path, style):
         counts.append((total, lead))
     totals = [t for t, _ in counts]
     assert totals == sorted(totals) and totals[-1] > 1.6 * totals[0], totals
-    assert counts[-1][1] <= 10, 'even at its busiest the melody must stay followable'
+    limit = 13 if style == 'CELTIC' else 10     # reels are running sixteenths
+    assert counts[-1][1] <= limit, 'even at its busiest the melody must stay followable'
 
 
 def test_scales_are_really_different(rom_path):
@@ -150,12 +151,12 @@ def test_same_seed_gives_the_same_tune(rom_path):
 def test_second_verse_develops_the_first(rom_path):
     game = Driftune(rom_path)
     game.new_song(77)
-    first = game.block('theme_a', 8)
-    while game['cur_section'] < music_data.MUTATE_SECTION:
+    first = game.block('theme_a', 10)
+    while not music_data.SECTIONS[game['cur_section']]['flags'] & music_data.F_MUTATE:
         game.run(4)
-    second = game.block('theme_a', 8)
+    second = game.block('theme_a', 10)
     game.stop()
-    keep = [0, 1, 3, 5, 6, 7]                   # progression, first motif, form
+    keep = [0, 1, 3, 5, 6, 7, 8, 9]             # progression, first motif, form, groove
     assert [first[i] for i in keep] == [second[i] for i in keep]
     assert first != second
 

@@ -273,11 +273,7 @@ vblank_isr:
         sub c
         add a, a
         call roll_pixel
-        ld a, [v4_sound]        ; kick 1, snare 2, hats 3
-        cp 4
-        jr nz, .drum_colour
-        dec a
-.drum_colour:
+        ld a, [v4_colour]
         ld d, 0
         ld e, 0
         rrca

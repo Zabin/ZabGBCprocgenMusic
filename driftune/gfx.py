@@ -3,6 +3,7 @@
 The upper 80 lines are the piano roll: a scrolling bitmap the ROM plots into as notes sound. The
 lower 64 lines are the settings panel, a 20x8 window made of the glyphs defined here.
 """
+from .styles import STYLES
 
 ROLL_ROWS = 10              # tile rows of piano roll; the last one is the drum lane
 ROLL_FIRST_TILE = 96        # glyphs use tiles 0-95, roll bitmap 96-255 in each VRAM bank
@@ -136,7 +137,12 @@ THEMES = [
     dict(sky='200808', glow='601810', lead='f8a030', harm='f05848', bass='d03078', drum='f8e8c0'),
     dict(sky='082818', glow='186038', lead='f85858', harm='f8e8c8', bass='50c868', drum='f8d048'),
     dict(sky='182030', glow='385068', lead='f8b060', harm='f07888', bass='48b8a8', drum='f0e0a0'),
+    dict(sky='280c28', glow='702058', lead='f8c028', harm='f87830', bass='a860f0', drum='f8f0d0'),
+    dict(sky='0c2820', glow='286848', lead='f8f8a8', harm='78c8a0', bass='c89850', drum='d8c8a0'),
+    dict(sky='181c08', glow='485010', lead='f8d838', harm='48b848', bass='e04838', drum='d8d8a8'),
+    dict(sky='101040', glow='4028a0', lead='f890d8', harm='70e0f8', bass='f8a040', drum='f0f0f8'),
 ]
+assert len(THEMES) == len(STYLES)
 
 
 def theme_palettes(t):

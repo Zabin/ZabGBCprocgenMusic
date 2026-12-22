@@ -98,6 +98,8 @@ start:
         ld a, 1
         ld [tick], a
         ld [next_ready], a
+        ld a, [song_start]
+        ld [next_section], a
         call compose_next_position
 
         call draw_panel
@@ -344,7 +346,16 @@ step_wrapped:
 
 step_style:
         ld hl, set_style
-        call step_wrapped
+        ld a, [hl]
+        add a, c
+        cp STYLE_COUNT
+        jr c, .in_range
+        rlca                    ; past the end, or -1?
+        ld a, 0
+        jr nc, .in_range
+        ld a, STYLE_COUNT - 1
+.in_range:
+        ld [hl], a
         push bc
         push de
         call load_style
@@ -380,7 +391,8 @@ reroll:
         xor a
         ld [next_ready], a
         call new_song
-        ld a, FIRST_REROLL_SECTION
+        ld a, [song_start]      ; skip the intro: new melody straight away
+        inc a
         ld [next_section], a
         xor a
         ld [next_bar], a
@@ -393,11 +405,22 @@ reroll:
 ; Unpack tbl_styles[set_style] and everything that hangs off it.
 load_style:
         ld a, [set_style]
-        swap a                  ; x16
+        add a, a
         ld hl, tbl_styles
-        rst ADD_HL_A
+        call add_16a            ; x32
         ld de, st_tempo
-        ld b, 16
+        ld b, STYLE_BYTES
+        call copy_b
+        ld a, [st_kit]
+        ld b, a
+        add a, a
+        add a, a
+        add a, a
+        sub b
+        ld hl, tbl_kits
+        call add_8a             ; x56
+        ld de, kit
+        ld b, 56
         call copy_b
         ld a, [st_tempo]
         ld [set_tempo], a

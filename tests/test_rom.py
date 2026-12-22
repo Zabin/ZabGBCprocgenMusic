@@ -7,6 +7,7 @@ from driftune import gfx, music_data
 from driftune.emulator import FPS, Driftune
 
 SETTINGS = ['set_tempo', 'set_octave', 'set_scale', 'set_density', 'set_style', 'set_mutes']
+THEMES = 20                                     # bytes of song material: two themes of ten
 
 
 def settings(game):
@@ -78,10 +79,10 @@ def test_start_loads_each_style(game):
 
 def test_select_rerolls_the_tune_but_keeps_settings(game):
     game.press('up', 'right', 'a', 'b')
-    before, themes = settings(game), game.block('themes', 16)
+    before, themes = settings(game), game.block('themes', THEMES)
     game.press('select')
     assert settings(game) == before
-    assert game.block('themes', 16) != themes
+    assert game.block('themes', THEMES) != themes
     game.run(10)
     assert music_data.SECTIONS[game['cur_section']]['name'] == 'VERSE'
     assert game['cur_bar'] == 0
@@ -92,9 +93,9 @@ def test_select_rerolls_the_tune_but_keeps_settings(game):
 ])
 def test_select_and_dpad_mute_one_voice(game, button, voice):
     game.new_song(5)
-    themes = game.block('themes', 16)
+    themes = game.block('themes', THEMES)
     game.press(button)
-    assert game.block('themes', 16) == themes, 'a mute must not also reroll'
+    assert game.block('themes', THEMES) == themes, 'a mute must not also reroll'
     steps = [s for b in game.bars(2) for s in b]
     for v in ('lead', 'harm', 'bass', 'drum'):
         assert any(getattr(s, v) is not None for s in steps) == (v != voice), v
@@ -116,7 +117,7 @@ def test_song_never_changes_the_settings(game):
     game.press('b', 'up', 'up', 'up', 'up', 'right')
     before = settings(game)
     sections = {b[0].section for b in game.bars(44)}
-    assert sections == set(range(len(music_data.SECTIONS)))
+    assert len(sections) >= 6
     assert settings(game) == before
 
 
@@ -173,9 +174,13 @@ def test_song_runs_on_without_skipping_or_repeating_a_bar(game):
     bars = [(s.section, s.bar) for s in steps if s.step == 0]
     assert len(bars) > 50
     for (section, bar), following in zip(bars, bars[1:]):
-        last = bar + 1 == music_data.SECTIONS[section]['bars']
-        assert following == (((section + 1) % len(music_data.SECTIONS), 0) if last
-                             else (section, bar + 1))
+        info = music_data.SECTIONS[section]
+        if bar + 1 < info['bars']:
+            assert following == (section, bar + 1)
+        elif info['next'] is not None:
+            assert following == (info['next'], 0)
+        else:
+            assert following[0] in music_data.FORM_STARTS and following[1] == 0
 
 
 # ── Screen ────────────────────────────────────────────────────────────────────
@@ -203,7 +208,9 @@ def test_panel_follows_the_song(game):
     assert game.panel()[0].startswith('VERSE  1/8')
     game.bars(8)
     game.run(12)
-    assert game.panel()[0].startswith('CHORUS 1/8')
+    section = music_data.SECTIONS[game['cur_section']]
+    assert section['name'] != 'VERSE' or section['flags'] & music_data.F_MUTATE
+    assert game.panel()[0].startswith(f"{section['name']:6} 1/{section['bars']}")
 
 
 def test_roll_draws_what_is_playing(game):

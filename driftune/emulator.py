@@ -29,7 +29,9 @@ class Driftune:
         self.steps = []
         self.frame = 0
         self.audio = [] if sound else None
+        self._seed = None
         self.hook('timer_isr.played', self._log_step)
+        self.hook('new_song', self._plant_seed)
         if boot:
             self.run(BOOT_FRAMES)
 
@@ -69,10 +71,16 @@ class Driftune:
             self.run(settle)
 
     def new_song(self, seed):
-        """Reroll with a known seed, so the result is repeatable."""
-        self['rng'] = seed & 0xFF or 1
-        self.memory[self.symbols['rng'] + 1] = seed >> 8 & 0xFF
+        """Reroll with a known seed, so the result is repeatable. The ROM stirs a clock into the seed
+        when Select is released, so ours goes in after that."""
+        self._seed = seed & 0xFFFF or 1
         self.press('select')
+
+    def _plant_seed(self):
+        if self._seed is not None:
+            self['rng'] = self._seed & 0xFF
+            self.memory[self.symbols['rng'] + 1] = self._seed >> 8
+            self._seed = None
 
     def set_style(self, name):
         names = [s['name'] for s in music_data.STYLES]

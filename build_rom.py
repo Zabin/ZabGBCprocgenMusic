@@ -18,9 +18,8 @@ def build():
     asm = Assembler(charmap=gfx.CHARMAP)
     asm.define(
         TICKS_PER_STEP=music_data.TICKS_PER_STEP,
-        SECTION_COUNT=len(music_data.SECTIONS),
-        FIRST_REROLL_SECTION=music_data.FIRST_REROLL_SECTION,
-        MUTATE_SECTION=music_data.MUTATE_SECTION,
+        STYLE_COUNT=len(music_data.STYLES),
+        F_MUTATE=0, F_BUILD=1, F_LAST=2,        # bit numbers of music_data.F_*
         LOWEST_PULSE_NOTE=next(i for i in range(music_data.NOTE_COUNT)
                                if music_data.note_hz(i) > 64),
         ROLE_PAD=music_data.PAD, ROLE_ARP=music_data.ARP, ROLE_STAB=music_data.STAB,

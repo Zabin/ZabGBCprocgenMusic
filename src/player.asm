@@ -461,7 +461,7 @@ play_drum:
         add a, a
         add a, a
         add a, a
-        ld hl, tbl_drum_sounds
+        ld hl, kit
         rst ADD_HL_A
         ld a, [hl+]
         ldh [rNR42], a
@@ -470,6 +470,9 @@ play_drum:
         ldh [rNR43], a
         ld a, $80
         ldh [rNR44], a
+        ld a, 4
+        rst LOOKUP
+        ld [v4_colour], a
         xor a
         ld [v4_age], a
         ld a, b
@@ -628,7 +631,7 @@ mod_tick:
         add a, a
         inc a
         add a, b
-        ld hl, tbl_drum_sounds
+        ld hl, kit
         rst LOOKUP
         ldh [rNR43], a
 .drums_done:

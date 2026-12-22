@@ -1,15 +1,19 @@
 ; composer.asm: writes the music, one bar at a time, ahead of the player.
 ;
 ; A song is two themes (A for verses, B for choruses) arranged by tbl_sections. A theme is only
-; eight small choices: a chord progression, two rhythms, two melodic contours, a phrase form, an
-; arc and an arpeggio figure. Every bar is a pure function of the theme, the position and the
+; ten small choices: a chord progression, two rhythms, two melodic contours, a phrase form, an arc,
+; an arpeggio figure, a bass pattern and a drum pattern, most of them from the style's own stock.
+; Every bar is a pure function of the theme, the position and the
 ; current style and scale, which gives the music its memory (motifs come back) and lets a bar be
 ; recomposed in place when the listener changes scale or style mid-phrase.
 
-NEW_SONG_FIELDS equ 8
-
 ; Draw fresh material for a new song.
 new_song:
+        call random             ; one of the style's two song structures
+        and 1
+        ld hl, st_forms
+        rst LOOKUP
+        ld [song_start], a
         ld hl, theme_a
         call new_theme
         ld hl, theme_b
@@ -42,7 +46,7 @@ new_song:
 
 new_theme:
         ld de, theme_masks
-        ld b, NEW_SONG_FIELDS
+        ld b, THEME_SIZE
 .field:
         call random
         ld c, a
@@ -53,7 +57,7 @@ new_theme:
         dec b
         jr nz, .field
         ; The two rhythms and the two contours must differ or the form collapses.
-        ld de, -7
+        ld de, 1 - THEME_SIZE
         add hl, de              ; rhythm a
         ld a, [hl+]
         cp [hl]
@@ -65,12 +69,12 @@ new_theme:
         ld a, [hl+]
         cp [hl]
         ret nz
-        xor 9
+        xor 5
         ld [hl], a
         ret
 
-;            prog rhythm  contour form arc figure
-theme_masks: db 7, 7, 7, 15, 15, 3, 3, 7
+;            prog rhythm contour form arc figure bass drums
+theme_masks: db 7, 7, 7, 7, 7, 3, 3, 7, 3, 3
 
 ; ── Position ────────────────────────────────────────────────────────────────
 ; Called every frame: once the current bar is three quarters over, write the next one. Waiting that
@@ -95,16 +99,19 @@ compose_ahead:
         inc a
         cp b
         jr c, .same_section
-        inc c
-        ld a, c
-        cp SECTION_COUNT
-        jr c, .same_song
+        call section_flags
+        bit F_LAST, a
+        jr z, .same_song
         call new_song
-        ld c, 0
+        ld a, [song_start]
+        jr .new_section
 .same_song:
-        ld a, c
-        cp MUTATE_SECTION
-        call z, mutate_theme_a
+        ld a, [hl]              ; the record's last field: what comes next
+.new_section:
+        ld c, a
+        call section_flags
+        bit F_MUTATE, a
+        call nz, mutate_theme_a
         xor a
 .same_section:
         ld [next_bar], a
@@ -115,10 +122,21 @@ compose_ahead:
         ld [next_ready], a
         ret
 
+; c = section -> a = its flags, hl = the field after them.
+section_flags:
+        ld a, c
+        add a, a
+        add a, a
+        add a, a
+        ld hl, tbl_sections + 6
+        rst ADD_HL_A
+        ld a, [hl+]
+        ret
+
 ; The second verse keeps the tune's opening but answers it differently.
 mutate_theme_a:
         call random
-        and 15
+        and 7
         ld [theme_a + 4], a
         call random
         and 7
@@ -176,7 +194,7 @@ compose:
         ld hl, theme_b
 .theme_ok:
         ld de, c_prog
-        ld b, 8
+        ld b, THEME_SIZE
         call copy_b
 
         call find_chords
@@ -228,7 +246,8 @@ find_chords:
         ld [c_chord_next], a
         ret
 
-; a = bar -> b, c = roots for its two halves.
+; a = bar -> b, c = roots for its two halves. The style's own chord loops are written for its own
+; scale; on any other scale the loops that suit that scale are used.
 chord_at:
         ld d, a
         ld a, [c_bars]
@@ -236,18 +255,20 @@ chord_at:
         cp d
         ld a, [set_scale]
         jr z, .turnaround
-        swap a
-        add a, a                ; x32
         ld b, a
+        ld hl, tbl_progressions
+        ld a, [st_scale]
+        cp b
+        jr nz, .loops_ready
+        ld hl, tbl_style_chords
+        ld a, [set_style]
+        ld b, a
+.loops_ready:
         ld a, [c_prog]
-        add a, a
-        add a, a
-        or b
-        ld b, a
+        call of_eight
+        call add_4a
         ld a, d
         and 3
-        or b
-        ld hl, tbl_progressions
         rst LOOKUP
         ld b, a
         ld c, a
@@ -351,12 +372,7 @@ compose_lead:
         jr z, .rhythm
         ld a, [c_rhythm_b]
 .rhythm:
-        ld b, a
-        ld a, [st_rhythm]       ; bank of eight
-        add a, a
-        add a, a
-        add a, a
-        or b
+        call of_style_eight
         ld hl, tbl_rhythms
         jr .have_rhythm
 .cadence:
@@ -538,14 +554,44 @@ add_16a:
         pop de
         ret
 
-; a = contour number -> hl. Clobbers a.
-contour_at:
-        add a, a
-        add a, a
-        add a, a
-        ld hl, tbl_contours
-        rst ADD_HL_A
+; hl += 8 * a, and hl += 4 * a.
+add_8a:
+        push de
+        ld d, 0
+        add a, a                ; a is below 128
+        jr add_scaled
+add_4a:
+        push de
+        ld d, 0
+add_scaled:
+        ld e, a
+        sla e
+        rl d
+        sla e
+        rl d
+        add hl, de
+        pop de
         ret
+
+; a = item 0-7 of a table with eight per style -> a = its index. Clobbers b.
+of_style_eight:
+        push af
+        ld a, [set_style]
+        ld b, a
+        pop af
+; a = 8 * b + a. Clobbers b.
+of_eight:
+        sla b
+        sla b
+        sla b
+        or b
+        ret
+
+; a = contour number -> hl. Clobbers a, b.
+contour_at:
+        call of_style_eight
+        ld hl, tbl_contours
+        jr add_8a
 
 ; ── Harmony ─────────────────────────────────────────────────────────────────
 compose_harmony:
@@ -569,7 +615,12 @@ compose_harmony:
 
 ; ARP and STAB: a rhythm, filled with an arpeggio figure or with whole chords.
 harmony_rhythmic:
+        ld a, [c_figure]        ; one of two for this part of the song
+        and 1
+        ld b, a
         ld a, [c_chorus]
+        add a, a
+        or b
         ld hl, st_harm_rhythm
         rst LOOKUP
         ld hl, tbl_harmony_rhythms
@@ -739,11 +790,8 @@ harmony_counter:
 
 ; ── Bass ────────────────────────────────────────────────────────────────────
 compose_bass:
-        ld a, [set_style]
-        add a, a
-        ld b, a
-        ld a, [c_chorus]
-        or b
+        ld a, [c_bass]
+        call of_part
         ld hl, tbl_bass
         call add_16a
         xor a
@@ -801,36 +849,89 @@ compose_bass:
 ;               root fifth third octave
 bass_intervals: db 0, 4, 2, 7
 
-; ── Drums ───────────────────────────────────────────────────────────────────
-compose_drums:
-        ld a, [set_style]
-        add a, a
+; a = pattern 0-3 -> a = its index in a table with four for the verse and four for the chorus of
+; each style. Clobbers b.
+of_part:
         ld b, a
         ld a, [c_chorus]
+        add a, a
+        add a, a
         or b
+        jp of_style_eight
+
+; ── Drums ───────────────────────────────────────────────────────────────────
+CRASH equ 3 << 4 | 7            ; a crash cymbal, from density 3 up
+
+compose_drums:
+        ld a, [c_flags]
+        bit F_BUILD, a
+        jr z, .groove
+        ld a, [c_bar]           ; a build is one long roll
+        ld hl, tbl_build_up
+        jr put_drums
+.groove:
+        ld a, [c_groove]
+        call of_part
         ld hl, tbl_drums
+        call put_drums
+
+        ld a, [c_bar]           ; a crash to open the chorus
+        or a
+        jr nz, .no_crash
+        ld a, [c_chorus]
+        or a
+        jr z, .no_crash
+        ld h, high(patterns)
+        ld a, [c_buf]
+        add a, 16 * V_DRUM
+        ld l, a
+        ld [hl], CRASH
+.no_crash:
+
+        ld a, [c_bar]           ; a fill to lead out of the section, and the end of one half way
+        inc a
+        ld c, a
+        ld a, [c_bars]
+        cp c
+        ld bc, 0 << 8 | 8       ; b = where to start in the fill, c = how much of it
+        jr z, .fill
+        srl a
+        ld b, a
+        ld a, [c_bar]
+        inc a
+        cp b
+        ret nz
+        cp 4
+        ret nz
+        ld bc, 4 << 8 | 4
+.fill:
+        push bc
+        ld a, [set_style]
+        add a, a
+        add a, a
+        ld b, a
+        ld a, [c_figure]
+        and 3
+        or b
+        ld hl, tbl_fills
+        call add_8a
+        pop bc
+        ld a, b
+        rst ADD_HL_A
+        ld a, [c_buf]
+        add a, 16 * V_DRUM + 8
+        add a, b
+        ld e, a
+        ld d, high(patterns)
+        ld b, c
+        jp copy_b
+
+; Copy bar a of the drum patterns at hl.
+put_drums:
         call add_16a
         ld d, high(patterns)
         ld a, [c_buf]
         add a, 16 * V_DRUM
         ld e, a
         ld b, 16
-        call copy_b
-
-        ld a, [c_bar]           ; a fill to lead out of the section
-        inc a
-        ld hl, c_bars
-        cp [hl]
-        ret nz
-        ld a, [c_figure]
-        and 3
-        add a, a
-        add a, a
-        add a, a
-        ld hl, tbl_fills
-        rst ADD_HL_A
-        ld a, [c_buf]
-        add a, 16 * V_DRUM + 8
-        ld e, a
-        ld b, 8
         jp copy_b

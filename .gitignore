@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
-*.gbc.ram
-*.gbc.sav
-test_shots/
-.claude/worktrees/
+.pytest_cache/
+*.sym
+*.ram
+*.state
+*.wav

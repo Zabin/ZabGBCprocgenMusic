@@ -1,0 +1,6 @@
+# Only for running, recording and testing. Building the ROM needs nothing but Python 3.9+.
+pyboy>=2.7
+numpy
+pillow
+pytest
+pytest-xdist

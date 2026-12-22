@@ -1,107 +1,64 @@
 #!/usr/bin/env python3
+"""Build Driftune.gbc. Needs nothing but Python: the assembler is driftune/asm.py.
+
+    python3 build_rom.py [output.gbc] [--symbols]
 """
-build_rom.py — Driftune master build script.
+import argparse
+from pathlib import Path
 
-Assembles gbc_lib's generic ROM class + music_engine.py (generation) + input_map.py (steering) +
-visuals.py (visualizer) into a valid GBC ROM. No RGBDS or external assembler, same discipline as
-the reference project's own build_rom.py.
+from driftune import gfx, music_data
+from driftune.asm import Assembler, write_header
 
-Usage: python3 build_rom.py <output.gbc>
-"""
-import sys
-
-from gbc_lib import ROM
-from music_engine import (
-    build_engine_asm, _wave_table_bytes,
-    NR10, NR11, NR12, NR21, NR22, NR30, NR31, NR32, NR50, NR51, NR52, WAVE_RAM,
-)
-from input_map import build_input_asm
-from visuals import build_visuals_init_asm, build_visuals_update_asm
-
-VBLANK_FLAG = 0xC060
+ROOT = Path(__file__).resolve().parent
+SOURCES = ['ram.asm', 'main.asm', 'player.asm', 'composer.asm', 'screen.asm']
 
 
-def build(rom: ROM):
-    # RST vectors — unused, same convention as the reference project (RETI stub so a stray
-    # interrupt/RST doesn't crash rather than being reachable code).
-    for a in range(0x0000, 0x0040):
-        rom.data[a] = 0xD9
+def build():
+    """Assemble the ROM. Returns (image, assembler); the latter knows every symbol's address."""
+    asm = Assembler(charmap=gfx.CHARMAP)
+    asm.define(
+        TICKS_PER_STEP=music_data.TICKS_PER_STEP,
+        SECTION_COUNT=len(music_data.SECTIONS),
+        FIRST_REROLL_SECTION=music_data.FIRST_REROLL_SECTION,
+        MUTATE_SECTION=music_data.MUTATE_SECTION,
+        LOWEST_PULSE_NOTE=next(i for i in range(music_data.NOTE_COUNT)
+                               if music_data.note_hz(i) > 64),
+        ROLE_PAD=music_data.PAD, ROLE_ARP=music_data.ARP, ROLE_STAB=music_data.STAB,
+        ROLE_ECHO=music_data.ECHO, ROLE_COUNTER=music_data.COUNTER,
+        ROLL_ROWS=gfx.ROLL_ROWS, ROLL_FIRST_TILE=gfx.ROLL_FIRST_TILE,
+        GLYPH_BYTES=len(gfx.glyph_tiles()),
+        CHAR_1=gfx.CHARMAP['1'], CHAR_SLASH=gfx.CHARMAP['/'],
+        **gfx.ICON_TILES,
+    )
+    for name in SOURCES:
+        asm.source((ROOT / 'src' / name).read_text(), name)
 
-    # VBlank ISR: set VBLANK_FLAG, same main-loop-synchronization convention as the reference
-    # project's asm_game.py.
-    rom.seek(0x0040)
-    rom.PUSH_AF()
-    rom.LD_A_n(1); rom.LD_nn_A(VBLANK_FLAG)
-    rom.POP_AF(); rom.RETI()
+    for tables in (music_data.tables(), gfx.tables()):
+        for label, values in tables.items():
+            asm.table(label, values)
+    for label, (width, strings) in music_data.text_tables().items():
+        asm.table(label, [gfx.CHARMAP[c] for s in strings for c in s.ljust(width)])
 
-    for a in (0x0048, 0x0050, 0x0058, 0x0060):
-        rom.seek(a); rom.RETI()
-
-    # Entry point
-    rom.seek(0x0100)
-    rom.NOP(); rom.JP('main')
-
-    rom.seek(0x0150)
-    rom.label('main')
-    rom.LD_SP_nn(0xFFFE)
-    rom.DI()
-
-    # Sound hardware init (R100/R108): power on, full volume both sides, all channels panned to
-    # both, per-channel duty/envelope/DAC state set once — channel-specific register state that
-    # isn't part of the per-note write (frequency registers only, per music_engine.engine_tick).
-    rom.LD_A_n(0x80); rom.LDH_n_A(NR52)   # master power on
-    rom.LD_A_n(0x77); rom.LDH_n_A(NR50)   # max L/R master volume, Vin off
-    rom.LD_A_n(0xFF); rom.LDH_n_A(NR51)   # every channel panned to both sides
-
-    rom.LD_A_n(0x80); rom.LDH_n_A(NR10)   # pulse A: no frequency sweep
-    rom.LD_A_n(0x80); rom.LDH_n_A(NR11)   # pulse A: 50% duty
-    rom.LD_A_n(0xF3); rom.LDH_n_A(NR12)   # pulse A: volume 15, decreasing envelope, period 3
-
-    rom.LD_A_n(0x80); rom.LDH_n_A(NR21)   # pulse B: 50% duty (IP-0002)
-    rom.LD_A_n(0xF3); rom.LDH_n_A(NR22)   # pulse B: same envelope shape as pulse A
-
-    rom.LD_A_n(0x80); rom.LDH_n_A(NR30)   # wave: DAC power on (IP-0002, R114)
-    rom.LD_A_n(0x20); rom.LDH_n_A(NR32)   # wave: 100% output level (bits 6-5 = 01)
-    for i, b in enumerate(_wave_table_bytes()):
-        rom.LD_A_n(b); rom.LD_nn_A(WAVE_RAM + i)   # copy the precomputed waveform into Wave RAM
-
-    rom.CALL('init_engine')
-    rom.CALL('init_visuals')
-
-    rom.LD_A_n(0x01); rom.LD_nn_A(0xFFFF)  # IE: VBlank only
-    rom.EI()
-
-    rom.label('main_loop')
-    rom.HALT()
-    rom.LD_A_nn(VBLANK_FLAG); rom.OR_A()
-    rom.JR_Z('main_loop')
-    rom.XOR_A(); rom.LD_nn_A(VBLANK_FLAG)
-
-    rom.CALL('read_joypad')
-    rom.CALL('apply_input')
-    rom.CALL('engine_tick')
-    rom.CALL('update_visuals')
-
-    rom.JR('main_loop')
-
-    build_engine_asm(rom)
-    build_input_asm(rom)
-    build_visuals_init_asm(rom)
-    build_visuals_update_asm(rom)
-
-    rom.resolve()
-    rom.set_header("DRIFTUNE", cart=0x00, rsize=0x00, ramsize=0x00)
+    image = asm.link()
+    write_header(image, 'DRIFTUNE')
+    return image, asm
 
 
 def main():
-    if len(sys.argv) != 2:
-        print("Usage: python3 build_rom.py <output.gbc>")
-        sys.exit(1)
-    rom = ROM()
-    build(rom)
-    with open(sys.argv[1], 'wb') as f:
-        f.write(rom.data)
-    print(f"Wrote {sys.argv[1]}: {len(rom.data)} bytes")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('output', nargs='?', default=ROOT / 'Driftune.gbc', type=Path)
+    parser.add_argument('--symbols', action='store_true',
+                        help='also write a .sym file for BGB, Emulicious or SameBoy')
+    args = parser.parse_args()
+    image, asm = build()
+    args.output.write_bytes(image)
+    print(f'{args.output}: {len(image)} bytes, {asm.used_bytes()} used')
+    if args.symbols:
+        path = args.output.with_suffix('.sym')
+        path.write_text(''.join(f'00:{v:04X} {k}\n' for k, v in sorted(
+            asm.symbols.items(), key=lambda kv: kv[1])
+            if k[0].islower()))
+        print(path)
 
 
 if __name__ == '__main__':

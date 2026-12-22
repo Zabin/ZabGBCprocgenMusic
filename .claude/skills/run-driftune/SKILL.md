@@ -8,7 +8,7 @@ description: Build, run, listen to, screenshot or test the Driftune Game Boy Col
 ```sh
 pip install -r requirements.txt
 python3 build_rom.py                    # writes Driftune.gbc
-python3 -m pytest -n auto tests         # about 20 seconds
+python3 -m pytest -n auto tests         # about 30 seconds
 python3 tools/record.py score --style BOSSA --seed 7 --bars 8     # notes as text
 python3 tools/record.py /tmp/out.wav --style TECHNO --seconds 30
 python3 tools/record.py /tmp/out.png --style TECHNO --press up,b --seconds 8

@@ -12,19 +12,30 @@ Listening feedback on the first version shaped this one:
 | What was heard | What changed |
 |---|---|
 | "The music doesn't sound good yet" | Independent random walks replaced by themes, chords and form |
-| "Constant repeated arpeggios" | Arpeggios are one of five accompaniment roles, used by four of the eight styles for half of each song |
+| "Constant repeated arpeggios" | Arpeggios are one of five accompaniment roles, used by four of the twelve styles for half of each song |
 | Some scales sound alike | Eight scales, each with chord progressions that show off its own character |
 | The densest setting reads as noise | Density reveals ornaments already composed into the phrase |
 | The bad zone recovers too slowly | There is no bad zone: clashes are avoided as notes are written |
 
 ## How a song is made
 
-**Song.** Seven sections, 44 bars: intro, verse, chorus, verse, break, chorus, outro. Then a new
-song in a new key. Sections say which voices play and lean the density up or down.
+**Style.** Each of the twelve styles brings its own stock to draw from: four verse and four chorus
+patterns for both bass and drums, eight melody rhythms, eight melodic contours, eight chord loops,
+four drum fills, one of six drum kits and one of seven bass timbres. Styles share no patterns, which
+is what keeps them apart; a song uses only a few of them, which is what keeps one style's songs apart.
 
-**Theme.** Verses share one theme and choruses another. A theme is eight small random choices: a
-four-bar chord progression, two rhythms, two melodic contours, a phrase plan, an arc and an arpeggio
-figure. The second verse redraws the answering motif, so it develops instead of repeating.
+**Song.** Four structures of 40 to 52 bars, and each style uses the one or two that suit it: verse
+and chorus; club, where a drum roll builds into a drop; a tune with a bridge; and a slow drift. Then
+a new song in a new key. Sections say which voices play and lean the density up or down.
+
+**Theme.** Verses share one theme and choruses another. A theme is ten small random choices: a
+four-bar chord loop, two rhythms, two contours, a phrase plan, an arc, an arpeggio figure, a bass
+pattern and a drum pattern. A later verse redraws the answering motif, so it develops instead of
+repeating.
+
+**Chords.** While a style's own scale is on, its own chord loops play: ii-V-I in Bossa, one-chord
+vamps in Funk. On any other scale the loops written for that scale take over, because a loop that
+works in one mode can land on another's weak chord.
 
 **Bar.** The phrase plan (`aabh aabf`, say) names a motif for each bar: *a* and *b* are the two
 rhythm-and-contour pairs, *h* and *f* are half and full cadences that end in a rest. The melody
@@ -33,7 +44,8 @@ tone, and the rest pass between them by step.
 
 **Accompaniment.** The harmony voice takes one of five roles: pad, arpeggio, off-beat chord stabs,
 an echo of the lead, or a line in thirds beneath it. The bass plays a pattern of roots, fifths and
-octaves and walks towards the next chord. Sections end on a turnaround and a drum fill.
+octaves and walks towards the next chord. Sections end on a turnaround and a drum fill,
+half-way points get a shorter one, and choruses open with a crash.
 
 A bar depends only on theme, position, style and scale, never on fresh random numbers. That is
 what lets a scale change recompose the current bar in place: same tune, new colour.
@@ -86,5 +98,5 @@ They cannot tell whether it sounds good. That takes a person; `tools/record.py` 
 - It has never run on a real Game Boy Color.
 - Nothing is saved. A battery-backed cart could keep favourite tunes: a seed and the settings are
   enough to recreate one.
-- A Celtic style was wanted earlier and would be a natural next one. Tunes in three would need bars
-  shorter than 16 steps.
+- Tunes in three, such as jigs and waltzes, would need bars shorter than 16 steps.
+- Just under half the ROM is still free.

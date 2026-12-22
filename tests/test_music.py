@@ -161,6 +161,54 @@ def test_second_verse_develops_the_first(rom_path):
     assert first != second
 
 
+def test_every_style_has_its_own_well_formed_material():
+    seen = {}
+    for style in music_data.STYLES:
+        scale = next(s for s in music_data.SCALES if s['name'] == style['scale'])['semitones']
+        for part in style['bass'] + style['drums']:
+            assert len(part) == 4 and all(len(p) == 16 for p in part), style['name']
+        assert [len(style[k]) for k in ('rhythms', 'contours', 'chords', 'fills')] == [8, 8, 8, 4]
+        assert all(len(c) == 8 for c in style['contours'])
+        for loop in style['chords']:
+            fifths = [(scale[(d + 4) % 7] - scale[d]) % 12 for d in loop]
+            assert len(loop) == 4 and set(fifths) == {7}, 'a loop may not use the diminished chord'
+        for kind in ('drums', 'bass'):
+            for pattern in [p for part in style[kind] for p in part]:
+                owner = seen.setdefault((kind, pattern), style['name'])
+                assert owner == style['name'], f'{owner} and {style["name"]} share {pattern}'
+
+
+@pytest.mark.parametrize('style', STYLES)
+def test_new_tunes_bring_new_grooves(rom_path, style):
+    """Select must change what the rhythm section plays, not only the melody."""
+    game = Driftune(rom_path)
+    game.set_style(style)
+    game['set_density'] = 5
+    bass, drums = set(), set()
+    for seed in range(1, 9):
+        game.new_song(seed * 7919)
+        bar = game.bars(1)[0]
+        bass.add(tuple(s.bass_on for s in bar))
+        drums.add(tuple(s.drum for s in bar))
+    game.stop()
+    assert len(bass) >= 3 and len(drums) >= 3
+
+
+def test_a_build_rolls_into_a_drop(rom_path):
+    game = Driftune(rom_path)
+    game.set_style('TECHNO')
+    game.new_song(5)
+    bars = game.bars(16)
+    game.stop()
+    names = [SECTION[b[0].section] for b in bars]
+    build = [b for b, n in zip(bars, names) if n == 'BUILD']
+    snares = [sum(s.drum == 'S' for s in b) for b in build]
+    assert snares == [2, 6, 8, 16]
+    assert all(s.lead is None for b in build[1:] for s in b), 'the melody waits for the drop'
+    drop = bars[names.index('DROP')]
+    assert drop[0].drum == 'C' and any(s.lead_on for s in drop)
+
+
 def test_audio_is_audible_and_does_not_clip(rom_path):
     import numpy as np
     game = Driftune(rom_path, sound=True)

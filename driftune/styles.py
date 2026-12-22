@@ -140,7 +140,7 @@ STYLES = [
 
     dict(name='AMBIENT', tempo=0, scale='LYDIAN', density=1, harmony=(PAD, ARP),
          harmony_rhythm=((0, 0), (0, 12)), wave='ORGAN', kit='DUSTY', swing=0, decay=40, pan=0xFF,
-         lead=(0xA7, 2, 2, 2), forms=(DRIFT, DRIFT), drum_shift=3,
+         lead=(0xA7, 2, 2, 2), forms=(DRIFT, DRIFT), drum_shift=2,
          rhythms=['0...............', '0.......0.......', '0...........0...', '....0.......1...',
                   '0.......1...-...', '0.....0.........', '........0.....1.', '0...0.......-...'],
          contours=[[0, 2, 4, 4, 6, 6, 4, 2], [4, 4, 0, 0, 2, 2, 5, 5], [0, 0, 4, 4, 1, 1, 3, 3],
@@ -186,7 +186,7 @@ STYLES = [
                    [2, 3, 4, 2, 3, 1, 2, 0], [0, 1, 2, 0, 2, 3, 4, 2]],
          chords=[[0, 3, 0, 4], [0, 4, 0, 4], [0, 0, 3, 0], [3, 0, 4, 0],
                  [0, 5, 1, 4], [0, 3, 4, 0], [0, 0, 4, 0], [0, 2, 3, 4]],
-         bass=[['R...F...R...F...', 'R...f...O...F...', 'R...R...F...F...', 'R...F...T...F...'],
+         bass=[['R...f...O...F...', 'R...R.R.F...F...', 'R.....F.R...F...', 'R...F.F.T...F...'],
                ['R...f...O...f.a.', 'R...o...F...t.a.', 'R.f.o.f.R.f.o.f.', 'R...t...F...o.a.']],
          drums=[['H.H.H.H.H.H.H.H.', 'K.H.H.H.S.H.H.H.', 'K.H.S.HhK.H.S.Hh', 'K.HsS.HsK.HsS.ss'],
                 ['KhH.S.H.K.HhS.H.', 'KHHHSHHHKHHHSHHH', 'K.H.S.H.K.K.S.HO', 'K.HsS.s.KsHsS.sS']],
@@ -202,7 +202,7 @@ STYLES = [
                    [5, 4, 2, 3, 4, 2, 0, 1], [2, 1, 2, 4, 3, 2, 0, -1]],
          chords=[[0, 0, 1, 4], [1, 4, 0, 0], [1, 4, 0, 5], [0, 5, 1, 4],
                  [0, 1, 2, 1], [2, 5, 1, 4], [3, 2, 1, 4], [0, 3, 1, 4]],
-         bass=[['R.....f.F.....r.', 'R.....F.R.....F.', 'R.....F.F.....R.', 'R..-..F.F...-.r.'],
+         bass=[['R.....f.F.....r.', 'R.....F.R.....F.', 'R..R..F.F.....R.', 'R..-..F...F.-.r.'],
                ['R..-..f.F..-..a.', 'R.....f.F..f..a.', 'R..r..F.F..f..R.', 'R.....F.O.....a.']],
          # Kick on 1, the "and" of 2, 3 and the "and" of 4, as in
          # drummer5/session1/1_latin-brazilian-bossa_127, whose rim placements 2-4 also follow.
@@ -278,7 +278,7 @@ STYLES = [
                  [0, 4, 3, 0], [0, 1, 2, 3], [2, 3, 0, 0], [0, 0, 6, 3]],
          bass=[['..R...R...R.1.o.', 'R..r..R.-..r..o.', '-.R.-.r.-.R.-.or', 'R.-.o.-.R.-.o.-.'],
                ['R-O-R-O-R-O-F-O-', '-.R1-.O1-.R1-.Oa', 'R..R..O.R..R..O.', 'R-.r-.O-R-.r-.Fa']],
-         drums=[['K.O.K.O.K.O.K.O.', 'K.OhK.OhK.OhK.OH',
+         drums=[['K.OHK.O.K.OHK.O.', 'K.OhK.OhK.OhK.OH',
                  'K.OkS.O.K.OkS.O.',         # drummer8/session2/26_dance-disco_137
                  'KhOhKhOhKhOhKkOh'],
                 ['K.OHS.OHK.OHS.OH', 'KhOKSHOHKHOKSKOH', 'KHOHSHOsKHOHSHOS', 'KROHSHORKHOHSROH']],

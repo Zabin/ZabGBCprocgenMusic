@@ -5,13 +5,14 @@ changing the engine.
 
 ```sh
 python3 build_rom.py                 # always rebuild; Driftune.gbc is committed and a test checks it
-python3 -m pytest -n auto tests      # about 20 seconds
+python3 -m pytest -n auto tests      # about 30 seconds
 python3 tools/record.py score --style TECHNO --seed 7 --bars 8    # see what it plays
 ```
 
 | Where | What |
 |---|---|
-| `driftune/music_data.py` | Scales, chords, rhythms, styles, song form: change the music here first |
+| `driftune/styles.py` | The twelve styles: grooves, melodies, chords, drum kits. Change a genre here |
+| `driftune/music_data.py` | Scales, cadences, song structures, and packing it all into tables |
 | `driftune/gfx.py` | Font, icons, colour themes, panel layout |
 | `driftune/asm.py` | The assembler |
 | `driftune/emulator.py` | PyBoy harness used by the tests and tools |
@@ -28,8 +29,10 @@ Rules that keep it working:
 - Video memory is written only before `video_done` in `vblank_isr`. PyBoy does not enforce this and
   real hardware does; the test that measures it is the only warning you will get.
 - Anything slow belongs in the main loop. The interrupts must stay short.
-- Field order is shared between Python and assembly in four places: the style record
-  (`pack_style` / `st_*`), the theme (`theme_masks` / `c_prog...`), the section record
-  (`tbl_sections` / `c_bars...`) and the voice blocks (`v1_*`, `v2_*`).
+- Field order is shared between Python and assembly in five places: the style record
+  (`pack_style` / `st_*`), the drum kit (`pack_kit` / `kit`), the theme (`theme_masks` /
+  `c_prog...`), the section record (`tbl_sections` / `c_bars...`) and the voice blocks (`v1_*`,
+  `v2_*`).
+- Patterns taken from MIDI need a licence that allows it and a line in `docs/CREDITS.md`.
 - No one but a person can say whether it sounds good. Measure what can be measured, then record a
   WAV and ask.

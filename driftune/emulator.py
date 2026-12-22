@@ -13,7 +13,8 @@ FPS = 4194304 / 70224
 BOOT_FRAMES = 200           # enough for the boot ROM's logo and the ROM's own start-up
 
 # One sixteenth note as played. lead/harm/bass are the note index sounding (semitones above G1) or
-# None; the *_on flags say whether it started on this step. drum is 'K', 'S', 'H', 'O' or None.
+# None; the *_on flags say whether it started on this step. drum is a letter of DRUM_ORDER, lower
+# case if played softly, or None.
 Step = namedtuple('Step', 'frame section bar step density lead harm bass lead_on harm_on bass_on drum')
 
 _PERIOD_TO_NOTE = {music_data.pulse_period(i): i for i in reversed(range(music_data.NOTE_COUNT))}
@@ -87,6 +88,15 @@ class Driftune:
         while self['set_style'] != names.index(name):
             self.press('start')
 
+    def set_beat(self, name):
+        names = [s['name'] for s in music_data.STYLES]
+        while self['set_beat'] != names.index(name):
+            self.press('start+right')
+
+    def set_drums(self, mode):
+        while self['set_drums'] != ('MIXED', 'PATTERN', 'LIVE').index(mode):
+            self.press('start+down')
+
     def bars(self, count):
         """Play `count` whole bars and return them as lists of 16 Steps."""
         while not self.steps or self.steps[-1].step != 15:
@@ -125,6 +135,8 @@ class Driftune:
         drum = None
         if self['v4_level'] and self['v4_age'] == 0:
             drum = music_data.DRUM_ORDER[self['v4_sound'] - 1]
+            if self.memory[self.symbols['patterns'] + self['play_buf'] + 48 + self['step']] & 8:
+                drum = drum.lower()
         self.steps.append(Step(self.frame, self['cur_section'], self['cur_bar'], self['step'],
                                self['density'], lead, harm, bass, lead_on, harm_on,
                                bass is not None and self['v3_age'] == 0, drum))

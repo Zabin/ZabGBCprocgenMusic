@@ -6,7 +6,8 @@ import pytest
 from driftune import gfx, music_data
 from driftune.emulator import FPS, Driftune
 
-SETTINGS = ['set_tempo', 'set_octave', 'set_scale', 'set_density', 'set_style', 'set_mutes']
+SETTINGS = ['set_tempo', 'set_octave', 'set_scale', 'set_density', 'set_style', 'set_beat',
+            'set_drums', 'set_mutes']
 THEMES = 20                                     # bytes of song material: two themes of ten
 
 
@@ -22,7 +23,7 @@ def test_header(rom_path):
     data = rom_path.read_bytes()
     assert len(data) == 0x8000
     assert data[0x134:0x13C] == b'DRIFTUNE'
-    assert data[0x143] == 0xC0 and data[0x147:0x14A] == b'\0\0\0'
+    assert data[0x143] == 0xC0 and data[0x147:0x14A] == b'\x1B\0\x02'
     checksum = 0
     for b in data[0x134:0x14D]:
         checksum = checksum - b - 1 & 0xFF
@@ -239,16 +240,21 @@ def test_roll_draws_what_is_playing(game):
     assert len(checked) > 400 and all(checked)
 
 
-def test_video_writes_stay_inside_vblank_under_button_mashing(game):
+@pytest.mark.parametrize('radio', [0, 1])
+def test_video_writes_stay_inside_vblank_under_button_mashing(game, radio):
     finished = set()
     game.hook('video_done', lambda: finished.add(game.memory[0xFF44]))
     rng = random.Random(1)
     buttons = ['a', 'b', 'start', 'select', 'up', 'down', 'left', 'right']
+    if radio:
+        game.press('start+up')
     for _ in range(400):
+        game['view'] = radio                    # Start + up may have turned it
         game.pyboy.button(rng.choice(buttons), rng.randint(1, 6))
         game.run(rng.randint(1, 12))
     assert min(finished) >= 144 and max(finished) <= 151, sorted(finished)
     # ...and it is still making music, in time.
+    game.press('start')
     before = len(game.steps)
     game.run(240)
     assert len(game.steps) - before > 14

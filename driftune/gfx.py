@@ -1,8 +1,12 @@
 """Tiles, icons, palettes and the static part of the screen.
 
 The upper 80 lines are the piano roll: a scrolling bitmap the ROM plots into as notes sound. The
-lower 64 lines are the settings panel, a 20x8 window made of the glyphs defined here.
+lower 64 lines are the settings panel, a 20x8 window made of the glyphs defined here. The other view,
+the radio, is in radio.py.
 """
+import re
+
+from . import radio
 from .styles import STYLES
 
 ROLL_ROWS = 10              # tile rows of piano roll; the last one is the drum lane
@@ -41,6 +45,12 @@ ICONS = {
                  '.######.', '..####..'],
     'pad': ['..####..', '..#..#..', '###..###', '#......#', '#......#', '###..###',
             '..#..#..', '..####..'],
+    'pad_up': ['...##...', '..####..', '.######.', '########', '...##...', '...##...', '...##...',
+               '........'],
+    'pad_down': ['...##...', '...##...', '...##...', '########', '.######.', '..####..', '...##...',
+                 '........'],
+    'heart': ['........', '.##.##..', '#######.', '#######.', '.#####..', '..###...', '...#....',
+              '........'],
     'muted': ['........', '.--..--.', '..----..', '...--...', '...--...', '..----..',
               '.--..--.', '........'],
 }
@@ -165,7 +175,8 @@ def theme_palettes(t):
     ]
     obj = [[t['sky'], mix(t['sky'], t[v], .4), white, t[v]] for v in ('lead', 'harm', 'bass')]
     stars = mix(t['sky'], white, .45)
-    obj += [[t['sky'], mix(t['sky'], white, .25), stars, stars]] * 5
+    obj += [[t['sky'], mix(t['sky'], white, .25), stars, stars]]
+    obj += [['000000', '801008', 'c02010', 'f83820']] * 4   # the radio's needle
     out = []
     for palette in bg + obj:
         for colour in palette:
@@ -208,9 +219,43 @@ def panel():
     return tiles, attrs
 
 
+# The bottom line: pages it turns through by itself, then what buttons make it say. The ROM fills in
+# the values, at column 11, and the slot number, at column 17. Names in {} are icons.
+HINTS = {
+    'NEW_TUNE': '{select_l}{select_r} NEW TUNE  +{pad}MUTE',
+    'BEAT': '{start_l}{start_r}+{pad_h} BEAT',
+    'DRUMS': '{start_l}{start_r}+{pad_down} DRUMS',
+    'RADIO': '{start_l}{start_r}+{pad_up} RADIO',
+    'KEEP': '{start_l}{start_r}+{button_a} KEEP +{button_b} RECALL',
+    'RETUNE': '{select_l}{select_r} RETUNE    +{pad}MUTE',
+    'KEPT': '{heart}  KEPT IN SLOT',
+    'LET_GO': ' LET GO OF SLOT',
+    'RECALLED': '{heart}  PLAYING SLOT',
+    'NONE_KEPT': '  NO TUNES KEPT YET',
+    'FULL': '  ALL 32 SLOTS FULL',
+}
+HINT_PAGES = 5
+
+
+def hint_tiles(text):
+    tiles = [ICON_TILES[f'TILE_{part[1:-1].upper()}'] if part[0] == '{' else CHARMAP[part]
+             for part in re.findall(r'{\w+}|.', text)]
+    assert len(tiles) <= 20, text
+    return tiles + [0] * (20 - len(tiles))
+
+
+def constants():
+    return dict(ICON_TILES, HINT_PAGES=HINT_PAGES, GLASS_ROW=radio.GLASS_ROW,
+                GLASS_LEFT=radio.GLASS_LEFT, **radio.build(rgb)[1],
+                **{f'HINT_{name}': i for i, name in enumerate(HINTS)})
+
+
 def tables():
     tiles, attrs = panel()
     return {
+        **radio.build(rgb)[0],
+        'txt_hints': [t for text in HINTS.values() for t in hint_tiles(text)],
+        'tbl_stations': [radio.STATION_X + radio.STATION_GAP * i for i in range(len(STYLES))],
         'gfx_glyphs': glyph_tiles(),
         'gfx_palettes': [b for t in THEMES for b in theme_palettes(t)],
         'gfx_pulse': [b for t in THEMES for b in theme_pulse(t)],

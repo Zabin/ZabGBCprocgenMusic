@@ -65,11 +65,17 @@ play_step:
         ld a, [next_ready]
         or a
         jr z, .same_bar         ; nothing newer: repeat the bar rather than stop
+        ld a, [off_air]
+        or a
+        jr nz, .same_bar        ; only a restart ends the static
 .restart:
         xor a
         ld [step], a
         ld [restart_bar], a
         ld [next_ready], a
+        ld a, [off_air]         ; the station has been found
+        or a
+        call nz, end_static
         ld a, [play_buf]
         xor 64
         ld [play_buf], a
@@ -149,6 +155,10 @@ play_step:
         ld hl, buf_harm_role
         rst LOOKUP
         ld [harm_role], a
+
+        ld a, [off_air]
+        or a
+        ret nz
 
         ; One pattern byte per voice.
         ld h, high(patterns)
@@ -464,6 +474,16 @@ play_drum:
         ld hl, kit
         rst ADD_HL_A
         ld a, [hl+]
+        bit 3, c
+        jr z, .loud
+        ld b, a                 ; played softly: half the volume, the same fade
+        and $E0
+        srl a
+        ld d, a
+        ld a, b
+        and $0F
+        or d
+.loud:
         ldh [rNR42], a
         ld b, a
         ld a, [hl]
@@ -491,6 +511,8 @@ silence_drums:
 ; Silence every voice whose mute bit is set. Preserves c, de.
 silence_muted:
         ld a, [set_mutes]
+; The same for the voices whose bits are set in a.
+silence_voices:
         ld b, a
         bit V_LEAD, b
         call nz, silence_lead
@@ -506,6 +528,9 @@ silence_muted:
 VIBRATO_DELAY equ 14
 
 mod_tick:
+        ld a, [off_air]
+        or a
+        jp nz, static
         ; Lead
         ld hl, v1_level
         ld a, [hl]
@@ -636,12 +661,49 @@ mod_tick:
         ldh [rNR43], a
 .drums_done:
 
+fade_pulse:
         ld hl, beat_pulse
         ld a, [hl]
         or a
         ret z
         dec [hl]
         ret
+
+; Between stations: crackle on the noise channel, and a faint whistle that slides with the needle.
+static:
+        ldh a, [rDIV]
+        ld b, a
+        and $13
+        or $10
+        ldh [rNR43], a
+        ld a, [off_air]
+        dec a
+        jr nz, .started
+        ld a, $58               ; first frame: steady hiss
+        ldh [rNR42], a
+        ld a, $80
+        ldh [rNR44], a
+        ldh [rNR11], a
+        ld a, $18
+        ldh [rNR12], a
+        ld a, 2
+        ld [off_air], a
+        ld a, $87
+        ldh [rNR14], a
+.started:
+        ld a, [needle]
+        ld c, a
+        ld a, b
+        and 3
+        add a, c
+        ldh [rNR13], a
+        jr fade_pulse
+
+end_static:
+        xor a
+        ld [off_air], a
+        ld a, 1 << V_LEAD | 1 << V_DRUM
+        jp silence_voices
 
 ; hl = level field, followed by pace and its countdown.
 decay_level:

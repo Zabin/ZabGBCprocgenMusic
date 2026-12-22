@@ -5,7 +5,9 @@
     python3 tools/record.py out.png --style BOSSA --seconds 12
     python3 tools/record.py score --seed 7 --bars 8
 
---press takes buttons to tap first, e.g. --press up,up,select+down
+    python3 tools/record.py out.wav --style AMBIENT --beat FUNK --drums LIVE
+
+--press takes buttons to tap first, e.g. --press up,up,select+down or --press start+up for the radio
 """
 import argparse
 import sys
@@ -54,6 +56,9 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('output', help='a .wav or .png path, or the word "score"')
     parser.add_argument('--style', choices=[s['name'] for s in music_data.STYLES])
+    parser.add_argument('--beat', choices=[s['name'] for s in music_data.STYLES],
+                        help="another style's drums and bass")
+    parser.add_argument('--drums', choices=['MIXED', 'PATTERN', 'LIVE'])
     parser.add_argument('--seed', type=int, help='start a new tune from this seed')
     parser.add_argument('--press', default='', help='comma-separated buttons to tap first')
     parser.add_argument('--seconds', type=float, default=30)
@@ -63,6 +68,10 @@ def main():
     game = Driftune(sound=args.output.endswith('.wav'))
     if args.style:
         game.set_style(args.style)
+    if args.beat:
+        game.set_beat(args.beat)
+    if args.drums:
+        game.set_drums(args.drums)
     if args.press:
         game.press(*args.press.split(','))
     if args.seed is not None:

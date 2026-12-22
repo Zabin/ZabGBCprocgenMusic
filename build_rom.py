@@ -10,7 +10,7 @@ from driftune import gfx, music_data
 from driftune.asm import Assembler, write_header
 
 ROOT = Path(__file__).resolve().parent
-SOURCES = ['ram.asm', 'main.asm', 'player.asm', 'composer.asm', 'screen.asm']
+SOURCES = ['ram.asm', 'main.asm', 'player.asm', 'composer.asm', 'screen.asm', 'radio.asm', 'keep.asm']
 
 
 def build():
@@ -27,7 +27,7 @@ def build():
         ROLL_ROWS=gfx.ROLL_ROWS, ROLL_FIRST_TILE=gfx.ROLL_FIRST_TILE,
         GLYPH_BYTES=len(gfx.glyph_tiles()),
         CHAR_1=gfx.CHARMAP['1'], CHAR_SLASH=gfx.CHARMAP['/'],
-        **gfx.ICON_TILES,
+        **gfx.constants(),
     )
     for name in SOURCES:
         asm.source((ROOT / 'src' / name).read_text(), name)

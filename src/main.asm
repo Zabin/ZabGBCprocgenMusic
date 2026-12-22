@@ -87,7 +87,9 @@ start:
         ld [set_octave], a
         xor a
         ld [set_style], a
+        ld [set_drums], a
         call load_style
+        call init_extras
         call tempo_changed
         ldh [rTMA], a           ; no glide on the very first tempo
         ldh [rTIMA], a
@@ -103,7 +105,7 @@ start:
         call compose_next_position
 
         call draw_panel
-        ld a, %11110011         ; LCD, window at $9C00, tiles at $8000, sprites, background
+        ld a, PLAY_VIEW
         ldh [rLCDC], a
         ld a, %100              ; timer on, 4096 Hz, doubled
         ldh [rTAC], a
@@ -123,8 +125,12 @@ main_loop:
         ld [frame_flag], a
 
         call handle_input
+        call run_radio
         call compose_ahead
         call draw_live
+        call draw_heart
+        call draw_hint
+        call draw_glass
         call draw_sprites
         jr main_loop
 
@@ -240,6 +246,11 @@ handle_input:
         xor a
         ld [select_used], a
 .no_select_press:
+        bit J_START, d
+        jr z, .no_start_press
+        xor a
+        ld [start_used], a
+.no_start_press:
         ld a, [joy_cur]
         bit J_SELECT, a
         jp nz, select_combo
@@ -253,7 +264,16 @@ handle_input:
         call reroll
         pop de
 .buttons:
+        ld a, [joy_cur]
+        bit J_START, a
+        jr nz, start_combo
         ld c, 1
+        bit J_START, e          ; Start on its own acts when let go
+        jr z, .no_style
+        ld a, [start_used]
+        or a
+        call z, step_style
+.no_style:
         bit J_UP, d
         call nz, step_tempo
         bit J_RIGHT, d
@@ -262,13 +282,45 @@ handle_input:
         call nz, step_scale
         bit J_B, d
         call nz, step_density
-        bit J_START, d
-        call nz, step_style
         ld c, -1
         bit J_DOWN, d
         call nz, step_tempo
         bit J_LEFT, d
         call nz, step_octave
+        jp draw_panel
+
+; With Start held: left and right choose another style's beat, up works the radio, down says where
+; drums come from, A keeps the tune (or lets it go), B brings back the next one kept.
+start_combo:
+        ld a, d
+        and %11110011
+        ret z
+        ld a, 1
+        ld [start_used], a
+        push de
+        ld c, 1
+        bit J_RIGHT, d
+        call nz, step_beat
+        pop de
+        push de
+        ld c, -1
+        bit J_LEFT, d
+        call nz, step_beat
+        pop de
+        push de
+        bit J_UP, d
+        call nz, step_radio
+        pop de
+        push de
+        bit J_DOWN, d
+        call nz, step_drums
+        pop de
+        push de
+        bit J_A, d
+        call nz, keep_tune
+        pop de
+        bit J_B, d
+        call nz, recall_tune
         jp draw_panel
 
 ; With Select held, the D-pad toggles voices and A/B/Start step backwards.
@@ -278,6 +330,7 @@ select_combo:
         ret z
         ld a, 1
         ld [select_used], a
+        ld [start_used], a
         bit J_UP, d
         ld a, 1 << V_LEAD
         call nz, toggle_mute
@@ -344,8 +397,8 @@ step_wrapped:
         ld [hl], a
         ret
 
-step_style:
-        ld hl, set_style
+; hl = a style number to step by c, wrapping round.
+step_style_at:
         ld a, [hl]
         add a, c
         cp STYLE_COUNT
@@ -356,6 +409,11 @@ step_style:
         ld a, STYLE_COUNT - 1
 .in_range:
         ld [hl], a
+        ret
+
+step_style:
+        ld hl, set_style
+        call step_style_at
         push bc
         push de
         call load_style
@@ -364,6 +422,27 @@ step_style:
         pop de
         pop bc
         ret
+
+step_beat:
+        ld hl, set_beat
+        call step_style_at
+        call load_beat
+        call recompose
+        ld a, HINT_BEAT
+        jp show_hint
+
+step_drums:
+        ld hl, set_drums
+        ld a, [hl]
+        inc a
+        cp 3
+        jr c, .in_range
+        xor a
+.in_range:
+        ld [hl], a
+        call recompose
+        ld a, HINT_DRUMS
+        jp show_hint
 
 ; a = voice bit
 toggle_mute:
@@ -378,8 +457,13 @@ toggle_mute:
         ei
         ret
 
-; Select on its own: a new song, straight into its first verse. Settings are left alone.
+; Select on its own: a new song, straight into its first verse. Settings are left alone. With the
+; radio playing it is the tuning knob instead.
 reroll:
+        ld a, [radio_on]
+        or a
+        jp nz, retune
+start_new_song:
         ld hl, rng
         ldh a, [rDIV]
         xor [hl]
@@ -388,9 +472,11 @@ reroll:
         jr nz, .seeded
         inc [hl]
 .seeded:
+        call new_song
+; Play the song just drawn, from its first verse, from the next step.
+play_new_song:
         xor a
         ld [next_ready], a
-        call new_song
         ld a, [song_start]      ; skip the intro: new melody straight away
         inc a
         ld [next_section], a
@@ -411,17 +497,8 @@ load_style:
         ld de, st_tempo
         ld b, STYLE_BYTES
         call copy_b
-        ld a, [st_kit]
-        ld b, a
-        add a, a
-        add a, a
-        add a, a
-        sub b
-        ld hl, tbl_kits
-        call add_8a             ; x56
-        ld de, kit
-        ld b, 56
-        call copy_b
+        ld a, [set_style]       ; a style starts out with its own beat
+        ld [set_beat], a
         ld a, [st_tempo]
         ld [set_tempo], a
         ld a, [st_scale]
@@ -444,11 +521,33 @@ load_style:
         ld [pulse_ptr + 1], a
         ld a, 8
         ld [pal_load], a
+        ei
 
+; Take the drum sounds, swing and bass sound from set_beat.
+load_beat:
+        ld a, [set_beat]
+        add a, a
+        ld hl, tbl_styles + st_wave - st_tempo
+        call add_16a
+        ld de, st_wave
+        ld b, BEAT_BYTES
+        call copy_b
+        ld a, [st_kit]
+        ld b, a
+        add a, a
+        add a, a
+        add a, a
+        sub b
+        ld hl, tbl_kits
+        call add_8a             ; x56
+        ld de, kit
+        ld b, 56
+        call copy_b
         ld a, [st_wave]
         swap a
         ld hl, tbl_waves
         rst ADD_HL_A
+        di
         xor a
         ldh [rNR30], a          ; wave RAM may only be written with the channel off
         ld c, $30

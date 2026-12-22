@@ -97,6 +97,20 @@ init_screen:
         ld a, high(ROLL_TILES)
         ld [roll_col + 1], a
 
+        ; The radio: tiles under the roll's in bank 1, map below the roll.
+        ld a, 1
+        ldh [rVBK], a
+        ld hl, gfx_radio_tiles
+        ld de, $8000
+        ld bc, RADIO_TILE_BYTES
+        call copy_bc
+        ld hl, gfx_radio_attrs
+        call .radio_map
+        xor a
+        ldh [rVBK], a
+        ld hl, gfx_radio_map
+        call .radio_map
+
         ; Scatter the stars.
         ld hl, stars
         ld b, 24
@@ -113,6 +127,22 @@ init_screen:
         jr nz, .star
         ret
 
+.radio_map:
+        ld de, RADIO_MAP
+        ld c, 18
+.radio_row:
+        ld b, 20
+        call copy_b
+        ld a, e
+        add a, 12
+        ld e, a
+        jr nc, .same_page
+        inc d
+.same_page:
+        dec c
+        jr nz, .radio_row
+        ret
+
 clear_vram:
         ld hl, $8000
 .loop:
@@ -127,14 +157,15 @@ load_glyphs:
         ld hl, gfx_glyphs
         ld de, $8000
         ld bc, GLYPH_BYTES
-.loop:
+; Copy bc bytes from hl to de.
+copy_bc:
         ld a, [hl+]
         ld [de], a
         inc de
         dec bc
         ld a, b
         or c
-        jr nz, .loop
+        jr nz, copy_bc
         ret
 
 ; Runs from high RAM: the CPU can reach nothing else while sprites are copied.
@@ -196,12 +227,24 @@ vblank_isr:
         ld a, high(oam)
         call hDMA
 
+        ld a, [view]
+        ld b, a
+        ld a, [view_shown]
+        cp b
+        jr z, .same_view
+        call switch_view
+        jp .pulse
+.same_view:
+
         ld hl, roll_x
         inc [hl]
-        ld a, [hl]
-        ld c, a                 ; c = x of this frame's pixel column, all the way down
+        ld c, [hl]              ; c = x of this frame's pixel column, all the way down
+        or a
+        jr nz, .still           ; behind the radio the roll carries on, unseen
+        ld a, c
         sub PLAYHEAD
         ldh [rSCX], a
+.still:
         ld a, c
         rlca
         ldh [rVBK], a           ; bit 0 = x bit 7 = which half of the roll
@@ -323,6 +366,22 @@ vblank_isr:
         jr nz, .wipe
         ldh [rVBK], a
 
+        ld a, [pal_load]        ; a new style's palettes and the text take turns
+        or a
+        jr z, .text
+        call load_palette
+        jr .pulse
+.text:
+        ld a, [view_shown]
+        or a
+        jr z, .panel
+        call animate_radio
+        jr .pulse
+.panel:
+        call copy_panel_row
+        call copy_panel_row
+.pulse:
+
         ; Background colour, breathing with the beat.
         ld a, [pulse_ptr]
         ld l, a
@@ -335,17 +394,30 @@ vblank_isr:
         ldh [rBCPS], a
         ld a, [hl+]
         ldh [rBCPD], a
+        ld b, a
         ld a, [hl]
         ldh [rBCPD], a
-
-        ld a, [pal_load]        ; a new style's palettes and the panel take turns
+        ld c, a
+        ld a, [view_shown]
         or a
-        jr z, .panel
-        call load_palette
-        jr video_done
-.panel:
-        call copy_panel_row
-        call copy_panel_row
+        jr z, video_done
+        ld a, $80 + 8           ; the wall behind the cabinet's corners
+        ldh [rBCPS], a
+        ld a, b
+        ldh [rBCPD], a
+        ld a, c
+        ldh [rBCPD], a
+        ld a, $80 + 4 * 8 + 4   ; the speaker cloth jumps with the drums
+        ldh [rBCPS], a
+        ld a, [v4_level]
+        srl a
+        and %110
+        ld hl, gfx_cloth_pulse
+        rst ADD_HL_A
+        ld a, [hl+]
+        ldh [rBCPD], a
+        ld a, [hl]
+        ldh [rBCPD], a
 video_done:
 
         ; From here on nothing is tied to the beam.
@@ -484,6 +556,16 @@ load_palette:
         ld d, a
         ld hl, gfx_palettes
         add hl, de
+        push hl
+        ld a, [view_shown]      ; the radio has its own, all but the wall's
+        or a
+        jr z, .bg_ready
+        ld a, c
+        sub 8
+        jr c, .bg_ready
+        ld hl, gfx_radio_palettes
+        rst ADD_HL_A
+.bg_ready:
         ld a, c
         or $80
         ldh [rBCPS], a
@@ -493,7 +575,8 @@ load_palette:
         ldh [rBCPD], a
         dec b
         jr nz, .bg
-        ld de, 64 - 8
+        pop hl
+        ld de, 64
         add hl, de
         ld a, c
         or $80
@@ -655,6 +738,9 @@ draw_live:
 
 ; ── Sprites: a light on each voice's newest note, and the stars ─────────────
 draw_sprites:
+        ld a, [view]
+        or a
+        jp nz, draw_radio_sprites
         ld hl, oam
         ld c, 0
         ld a, [v1_y]

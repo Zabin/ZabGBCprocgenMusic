@@ -326,11 +326,12 @@ NINTENDO_LOGO = bytes.fromhex(
 
 
 def write_header(data, title, cgb=0xC0):
-    """Cartridge header for a 32 KiB, ROM-only cart. Call last: it checksums the whole image."""
+    """Cartridge header: 32 KiB of ROM, and an MBC5 for its 8 KiB of battery-backed RAM. Call last: it
+    checksums the whole image."""
     data[0x104:0x134] = NINTENDO_LOGO
     data[0x134:0x143] = title.encode('ascii')[:15].ljust(15, b'\0')
     data[0x143] = cgb
-    data[0x144:0x14D] = b'00\0\0\0\0\1\x33\0'
+    data[0x144:0x14D] = b'00\0\x1B\0\x02\1\x33\0'
     data[0x14D] = -sum(b + 1 for b in data[0x134:0x14D]) & 0xFF
     data[0x14E:0x150] = b'\0\0'
     data[0x14E:0x150] = sum(data).to_bytes(4, 'big')[2:]

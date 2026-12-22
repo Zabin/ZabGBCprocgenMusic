@@ -11,6 +11,7 @@ octave changes are heard immediately.
 """
 import math
 
+from .drummers import DRUMMERS
 from .styles import (ARP, COUNTER, DRUM_ORDER, ECHO, KITS, PAD, STAB, STYLES)
 
 # ── Grid strings ──────────────────────────────────────────────────────────────
@@ -230,6 +231,31 @@ def pack_drums(hits, shift=0, threshold=None):
             | DRUM_ORDER.index(c.upper()) + 1 for i, c in enumerate(hits)]
 
 
+SOFT = 8                    # bit 3 of a drum byte: play it at half volume
+
+
+def pack_performance(bars, shift=0):
+    """Four bars from drummers.py. Lower case is a softer stroke, and the first thing to be thinned."""
+    out = []
+    for bar in bars:
+        assert len(bar) == STEPS, bar
+        for i, c in enumerate(bar):
+            threshold = 0 if c == '.' else drum_threshold(c.upper(), i) if c.isupper() else \
+                5 if c == 'h' else 4
+            out.append(0 if c == '.' else min(7, threshold + shift) << 4 | SOFT * c.islower()
+                       | DRUM_ORDER.index(c.upper()) + 1)
+    return out
+
+
+def performances(style):
+    """A style's four live performances. Where no drummer in the dataset plays that way, its own verse
+    patterns stand in."""
+    shift = style.get('drum_shift', 0)
+    if style['name'] in DRUMMERS:
+        return flat(pack_performance(bars, shift) for _, _, bars in DRUMMERS[style['name']])
+    return flat(pack_drums(d, shift) * 4 for d in style['drums'][0])
+
+
 def pack_form(text):
     codes = {'a': 0, 'b': 1, 'h': 2, 'f': 3, 'A': 4, 'B': 5}
     return [codes[c] for c in text]
@@ -302,11 +328,13 @@ def tables():
         'tbl_bass': flat(pack_bass(b) for s in STYLES for part in s['bass'] for b in part),
         'tbl_drums': flat(pack_drums(d, s.get('drum_shift', 0))
                           for s in STYLES for part in s['drums'] for d in part),
+        'tbl_drummers': flat(map(performances, STYLES)),
         'tbl_fills': flat(pack_drums(f, s.get('drum_shift', 0), threshold=2)
                           for s in STYLES for f in s['fills']),
         'tbl_build_up': flat(pack_drums(b, threshold=1) for b in BUILD_UP),
         'tbl_kits': flat(map(pack_kit, KITS.values())),
         'tbl_waves': waveforms(),
+        'tbl_glass_indents': [(16 - 3 - len(s['name'])) // 2 for s in SCALES],
         'tbl_octave_lead': LEAD_OCTAVE_SHIFT,
         'tbl_octave_harm': HARMONY_OCTAVE_SHIFT,
         'tbl_octave_bass': BASS_OCTAVE_SHIFT,
@@ -314,8 +342,15 @@ def tables():
 
 
 def text_tables():
-    """Fixed-width names for the settings panel."""
+    """Fixed-width names for the settings panel and the radio's dial."""
     return {
+        'txt_beats': (9, [s['name'] for s in STYLES]),
+        'txt_drums': (9, ['MIXED', 'PATTERN', 'LIVE']),
+        'txt_radio': (9, ['OFF', 'PICTURE', 'PLAYING']),
+        'txt_radio_styles': (16, [s['name'].center(15) for s in STYLES] + ['TUNING...'.center(15)]),
+        'txt_radio_beats': (16, [f"+ {s['name']} BEAT".center(16) for s in STYLES] +
+                            ['', 'ON THE AIR'.center(16)]),
+        'txt_glass_tempo': (16, ['     BPM DENS']),
         'txt_styles': (11, [s['name'] for s in STYLES]),
         'txt_scales': (11, [s['name'] for s in SCALES]),
         'txt_sections': (6, [s['name'] for s in SECTIONS]),

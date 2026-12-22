@@ -7,8 +7,12 @@
 ; current style and scale, which gives the music its memory (motifs come back) and lets a bar be
 ; recomposed in place when the listener changes scale or style mid-phrase.
 
-; Draw fresh material for a new song.
+; Draw fresh material for a new song. Everything in it follows from rng, so that is worth noting.
 new_song:
+        ld a, [rng]
+        ld [song_seed], a
+        ld a, [rng + 1]
+        ld [song_seed + 1], a
         call random             ; one of the style's two song structures
         and 1
         ld hl, st_forms
@@ -74,7 +78,7 @@ new_theme:
         ret
 
 ;            prog rhythm contour form arc figure bass drums
-theme_masks: db 7, 7, 7, 7, 7, 3, 3, 7, 3, 3
+theme_masks: db 7, 7, 7, 7, 7, 3, 3, 7, 3, 7
 
 ; ── Position ────────────────────────────────────────────────────────────────
 ; Called every frame: once the current bar is three quarters over, write the next one. Waiting that
@@ -573,10 +577,16 @@ add_scaled:
         pop de
         ret
 
-; a = item 0-7 of a table with eight per style -> a = its index. Clobbers b.
+; a = item 0-7 of a table with eight per style -> a = its index, for the beat's style or the
+; melody's. Clobbers b.
+of_beat_eight:
+        push af
+        ld a, [set_beat]
+        jr of_that_eight
 of_style_eight:
         push af
         ld a, [set_style]
+of_that_eight:
         ld b, a
         pop af
 ; a = 8 * b + a. Clobbers b.
@@ -850,29 +860,59 @@ compose_bass:
 bass_intervals: db 0, 4, 2, 7
 
 ; a = pattern 0-3 -> a = its index in a table with four for the verse and four for the chorus of
-; each style. Clobbers b.
+; each beat. Clobbers b.
 of_part:
         ld b, a
         ld a, [c_chorus]
         add a, a
         add a, a
         or b
-        jp of_style_eight
+        jp of_beat_eight
 
 ; ── Drums ───────────────────────────────────────────────────────────────────
 CRASH equ 3 << 4 | 7            ; a crash cymbal, from density 3 up
 
 compose_drums:
+        xor a
+        ld [c_live], a
         ld a, [c_flags]
         bit F_BUILD, a
         jr z, .groove
         ld a, [c_bar]           ; a build is one long roll
         ld hl, tbl_build_up
-        jr put_drums
+        jp put_drums
 .groove:
+        ld a, [set_drums]       ; the theme picks a pattern (0-3) or a drummer (4-7), if it may
+        ld b, a
         ld a, [c_groove]
+        dec b                   ; DRUMS_PATTERN
+        jr z, .pattern
+        dec b                   ; DRUMS_LIVE
+        jr z, .live
+        bit 2, a
+        jr nz, .live
+.pattern:
+        and 3
         call of_part
         ld hl, tbl_drums
+        jr .put
+.live:                          ; four bars of a real performance
+        and 3
+        ld b, a
+        ld a, 1
+        ld [c_live], a
+        ld a, [set_beat]
+        add a, a
+        add a, a
+        or b
+        add a, a
+        add a, a
+        ld b, a
+        ld a, [c_bar]
+        and 3
+        or b
+        ld hl, tbl_drummers
+.put:
         call put_drums
 
         ld a, [c_bar]           ; a crash to open the chorus
@@ -903,10 +943,13 @@ compose_drums:
         ret nz
         cp 4
         ret nz
+        ld a, [c_live]          ; a drummer has already seen to that
+        or a
+        ret nz
         ld bc, 4 << 8 | 4
 .fill:
         push bc
-        ld a, [set_style]
+        ld a, [set_beat]
         add a, a
         add a, a
         ld b, a

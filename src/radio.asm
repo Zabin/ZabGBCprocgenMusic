@@ -4,7 +4,7 @@
 PLAY_VIEW   equ %11110011       ; LCDC: window at $9C00, tiles at $8000, sprites, background
 RADIO_VIEW  equ %11010011       ; the same without the window
 RADIO_MAP   equ $9800 + 32 * 10
-STATIC_TIME equ 80              ; frames
+STATIC_TIME equ 42              ; frames
 FLOATS      equ 8
 
 init_extras:
@@ -58,8 +58,9 @@ run_radio:
         ld b, -1
         cpl
 .glide:
-        cp 24                   ; hurry if it is far
+        cp 16                   ; hurry if it is far, to arrive with the music
         jr c, .slowly
+        sla b
         sla b
 .slowly:
         ld a, [hl]

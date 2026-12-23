@@ -87,6 +87,7 @@ start:
         ld [set_octave], a
         xor a
         ld [set_style], a
+        ld a, DRUMS_PATTERN
         ld [set_drums], a
         call load_style
         call init_extras

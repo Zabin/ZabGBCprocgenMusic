@@ -68,6 +68,12 @@ def test_drums_come_from_where_they_are_told_to(game, mode):
     assert seen == ({'PATTERN', 'LIVE'} if mode == 'MIXED' else {mode})
 
 
+def test_the_generated_drums_are_the_default(game):
+    assert game['set_drums'] == 1
+    game.press('start', 'select')
+    assert game['set_drums'] == 1, 'neither a new style nor a new tune changes that'
+
+
 def test_a_live_drummer_plays_all_four_bars_with_soft_ghost_notes(game):
     game.set_style('FUNK')
     game.set_drums('LIVE')
@@ -240,7 +246,7 @@ def test_retuning_is_static_then_a_new_tune(game):
     game.press('select')
     assert game['off_air'] and glass(game)[0].startswith('TUNING')
     first = len(game.steps)
-    game.run(40)
+    game.run(20)
     assert all(s.lead is s.harm is s.bass is s.drum is None for s in game.steps[first + 1:])
     game.run(80)
     assert not game['off_air'] and tune(game) != before

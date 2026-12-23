@@ -35,8 +35,8 @@ repeating.
 
 **Drums.** Each style has four live performances beside its eight patterns: four bars in a row by a
 real drummer, chosen from the Groove MIDI Dataset for being typical of that kind of playing. Soft
-strokes play at half volume. The theme draws from both unless the listener's Drums setting says
-otherwise. Ambient and Celtic have no performances, because nobody in the dataset plays that way; Live
+strokes play at half volume. The listener's Drums setting chooses: patterns (the default), live, or a
+mix in which each theme draws from both. Ambient and Celtic have no performances, because nobody in the dataset plays that way; Live
 uses their patterns.
 
 **Beat.** Drums, bass pattern, bass sound and swing belong to the *beat*, which is normally the
@@ -101,7 +101,7 @@ tiles. Sprites make the needle and the rising notes, tile swaps the magic eye an
 ## The radio
 
 `src/radio.asm` counts down 90 to 206 seconds, then goes off the air: the player stays silent while
-the noise channel crackles, the settings change, the needle moves, and about a second later a new song
+the noise channel crackles, the settings change, the needle moves, and under a second later a new song
 starts. From a plain style it borrows another's beat half the time, and otherwise changes scale or
 jumps to another style. From a blend it moves on to the beat's style three times in four. Tempo and
 density drift by a step at most.

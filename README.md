@@ -21,7 +21,7 @@ Game Boy **Color**. So far it has only been tested in an emulator, not on a real
 | Select + Up / Right / Down / Left | Mute or unmute lead / harmony / bass / drums |
 | Select + A / B / Start | Step that setting backwards |
 | Start + Left / Right | Beat: borrow another style's drums, bass and swing |
-| Start + Down | Drums: *Pattern* is generated from the style's own patterns, *Live* is a real drummer's performance, *Mixed* uses both |
+| Start + Down | Drums: *Pattern*, the default, is generated from the style's own patterns, *Live* is a real drummer's performance, *Mixed* uses both |
 | Start + A | Keep this tune, or let it go if it is already kept (a heart marks kept tunes) |
 | Start + B | Play the next kept tune |
 | Start + Up | Radio: first as a picture for your own tune, then playing by itself, then off |

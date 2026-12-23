@@ -32,6 +32,9 @@ Rules that keep it working:
   them at play time instead, through `density` and `tier`.
 - A song must follow entirely from `rng` at the start of `new_song`, or kept tunes stop coming back
   the same. Do not call `random` while one plays, except where the composer already does.
+- Since 1.0 people may have kept tunes. Reordering styles, scales or patterns changes what those play;
+  if it cannot be avoided, change `KEPT_MARK` in `src/keep.asm` and say so in `CHANGELOG.md`.
+- If the screen changes, run `python3 tools/pictures.py` to remake the README's pictures.
 - Video memory is written only before `video_done` in `vblank_isr`. PyBoy does not enforce this and
   real hardware does; the test that measures it is the only warning you will get.
 - Anything slow belongs in the main loop. The interrupts must stay short.

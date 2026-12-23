@@ -12,6 +12,7 @@ python3 -m pytest -n auto tests         # about 40 seconds
 python3 tools/record.py score --style BOSSA --seed 7 --bars 8     # notes as text
 python3 tools/record.py /tmp/out.wav --style TECHNO --seconds 30
 python3 tools/record.py /tmp/out.png --style TECHNO --press up,b --seconds 8
+python3 tools/pictures.py               # remakes the README's pictures
 ```
 
 For anything else, drive the ROM from Python, run from the repository root:

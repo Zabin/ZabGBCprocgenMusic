@@ -11,5 +11,6 @@ The first release.
 - A scrolling piano roll and a panel that names every setting and its button
 - A vintage radio that shows what is playing and can wander through the styles by itself
 - 32 kept tunes in battery-backed memory
+- Free software under the GPL, version 3
 
 Tested in an emulator only, not on a real Game Boy Color.

@@ -99,4 +99,10 @@ The live drummers in [`driftune/drummers.py`](driftune/drummers.py) are picked f
 How it all works is in [docs/DESIGN.md](docs/DESIGN.md). Background reading on the hardware and on
 generative music is in [docs/research](docs/research/README.md).
 
-The live drummers and some drum patterns come from the Groove MIDI Dataset (CC BY 4.0): see [docs/CREDITS.md](docs/CREDITS.md).
+## License
+
+Copyright (C) 2026 Zabin. Driftune is free software under the [GNU General Public License, version
+3](LICENSE): use it, change it and share it, and keep what you share open under the same terms.
+
+The live drummers and some drum patterns are adapted from Google's Groove MIDI Dataset, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): see [docs/CREDITS.md](docs/CREDITS.md).
